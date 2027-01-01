@@ -6,6 +6,20 @@ Browser choices are `chrome`, `brave`, `chromium`, and `firefox`. Implemented la
 
 `Agent Browser` is a working name. The tool uses a dedicated agent profile instead of your personal browser profile or a temporary profile for every command. A profile retains browser state that the browser and website allow it to retain, not model memory or conversation history. Playwright and Puppeteer can also use persistent profiles; this project brings browser lifecycle, credential handling, and agent integration into one local tool.
 
+## Reuse a signed-in browser across conversations
+
+If your current workflow involves enabling remote debugging on a personal browser, connecting `chrome-devtools-mcp`, and explaining that connection to each new agent conversation, Agent Browser offers a different setup: **give the agent its own persistent browser, accessed through one local CLI**.
+
+Install the project instructions, open the dedicated browser, and sign in to the website accounts you want the agent to use. In a later conversation, an agent that loads those instructions can use the same CLI, data root, and browser choice to return to that profile. You can ask for the task you want done instead of repeating the personal-browser connection procedure. The CLI manages its own browser session; you do not manually enable remote debugging on your personal browser for this workflow.
+
+- **A dedicated browser, not a connection to your personal profile.** The agent works in its own profile while your everyday browsing stays separate.
+- **Reuse valid website sessions.** Sign in to your chosen accounts in that profile, then use them across conversations while the sites keep those sessions valid. For example, a later conversation can work with the same signed-in project account instead of starting from an empty temporary profile.
+- **Reuse saved credential references when login is needed again.** The authorized login workflow can use credentials captured through Secret Box without putting passwords in chat. It still requires real form selectors and an account-specific success indicator; MFA, passkeys, and CAPTCHA remain user steps.
+
+This does not mean every `chrome-devtools-mcp` workflow needs reconnection on every conversation, or that other automation tools cannot persist profiles. The benefit is a managed, dedicated browser lifecycle and credential workflow behind a consistent CLI.
+
+**Accounts are not copied or synchronized from your personal browser.** You sign in separately to whichever accounts you choose in the agent profile. Site sessions can expire or be revoked. Project instructions must actually be loaded, terminal execution must be permitted, and clients must use the same local data root and browser choice. Persistent browser state is not conversation memory or a guarantee that a new agent already knows how to use the tool.
+
 ## Install from local source
 
 Python 3.11 or newer with `venv` is required. From a trusted local copy of the project, run the following in PowerShell on Windows:
