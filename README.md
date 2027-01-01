@@ -159,19 +159,33 @@ These protections do not isolate the tool from malicious software running as the
 ## Install agent instructions
 
 ```powershell
-# Choose an existing project where the agent should discover the skill
+# Choose an existing project for browser routing rules and the detailed skill
 .\.venv\Scripts\python.exe -m agent_browser install-skills all --project 'C:\path\to\your-project'
 ```
 
 Replace `all` with `claude`, `codex`, `opencode`, or `omp` to select one target. Without `--project`, the installer uses the current working directory, not the user home directory.
 
-| Agent | Path within the selected project |
-| --- | --- |
-| Claude Code | `.claude/skills/agent-browser/SKILL.md` |
-| Codex and omp | `.agents/skills/agent-browser/SKILL.md`; one shared file. |
-| OpenCode | `.opencode/skills/agent-browser/SKILL.md` |
+| Agent | Skill path within the selected project | Root instruction file |
+| --- | --- | --- |
+| Claude Code | `.claude/skills/agent-browser/SKILL.md` | `CLAUDE.md` |
+| Codex and omp | `.agents/skills/agent-browser/SKILL.md`; one shared file | `AGENTS.md` |
+| OpenCode | `.opencode/skills/agent-browser/SKILL.md` | `AGENTS.md` |
 
-The installer binds instructions to the actual Python interpreter and appropriate shell syntax, and checks destinations before writing. It leaves matching content unchanged and refuses to overwrite modified files or linked paths. It does not change agent configuration or approve execution permissions. Reload the agent when needed. In omp, enable the Agents project skills provider, then use `skill://agent-browser` or `/skill:agent-browser` where supported. If discovery is disabled, explicitly request that the installed file be read. Moving or deleting the environment requires regenerating instructions while preserving user changes. A skill is instructions, not a browser or shared memory. MCP is not implemented and is not needed for this integration.
+The root files put browser routing in the host's auto-loaded project instructions, independently of whether the agent selects the optional detailed skill. They direct the agent to use **only the Agent Browser CLI for browsing**, with the exact installed Python interpreter and appropriate shell syntax. The agent must stop and report an unavailable or failing CLI or an instruction/permission conflict, rather than automatically switching to a competing Playwright MCP, Puppeteer, Selenium, CDP, or direct browser script. This restriction concerns alternative agent execution paths, not the libraries used internally by Agent Browser.
+
+**INSTRUCTION-ONLY:** This installs instructions, not permission controls. It changes no host settings, approves no execution permissions, and cannot technically disable another MCP process or tool. For a hard block, disable or remove competing browser MCP servers/tools in the host, reload it, and verify its available tool list. The required configuration depends on the host and version; there is no universal tool configuration promised here. Agent Browser itself does not implement or require MCP.
+
+Root instruction discovery still depends on the host, project trust, working directory, ancestor rules, and nested instructions or overrides. Reload the host if needed and verify that it actually loaded the project's routing rules; creating the files does not prove discovery or compatibility. See the primary [Claude Code memory documentation](https://code.claude.com/docs/en/memory) and [Codex AGENTS.md guide](https://developers.openai.com/codex/guides/agents-md/). In omp, the Agents project skills provider is required for optional skill discovery; use `skill://agent-browser` or `/skill:agent-browser` where supported. If skill discovery is disabled, explicitly request that the detailed skill be read; that is separate from checking root instruction loading. A skill is instructions, not a browser or shared memory.
+
+### Safe installation and existing installations
+
+- The installer preflights **all selected targets before any writes**. It installs the skills first, then the root rules, deduplicating shared destinations for `all`.
+- Root rules occupy a managed block delimited by `<!-- agent-browser:begin -->` and `<!-- agent-browser:end -->`. If no block exists, the installer creates the root file or appends the block, preserving every existing byte, including CRLF line endings and any byte-order mark. An exactly matching block or skill is unchanged.
+- A changed, malformed, or duplicated Agent Browser block, or differing skill content, is a conflict; it is never automatically overwritten. Symlinks/reparse points in target paths and hardlinked target files are rejected. Unrelated content outside the managed block is preserved.
+- If writing fails, rollback removes only this installation's new files/directories and undoes only its own exactly matching append. It does not restore an old copy over concurrent edits or remove unrelated instructions.
+- Existing installations must rerun `install-skills` to receive the root routing rules. An unchanged skill from an older release may differ from the new template and therefore conflict. Manually review and preserve needed edits, then remove **only the old Agent Browser skill file or its own marked block**, as appropriate, and rerun the same command. Keep unrelated instructions; do not delete an existing `CLAUDE.md` or `AGENTS.md` wholesale. There is no automatic migration or overwrite command. Moving or deleting the bound Python environment likewise requires reviewing and regenerating its instructions.
+
+The result's `files` list reports skills first and then root instruction files, with `path`, `status` (`installed`, `appended`, or `unchanged`), and `agents` for each destination. Shared destinations are reported once. `routing` is `{ "mode": "project_instructions", "competing_tools_disabled": false }`, explicitly distinguishing instruction installation from host permission enforcement.
 
 ## Support matrix
 

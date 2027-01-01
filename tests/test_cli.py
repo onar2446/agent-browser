@@ -7,6 +7,7 @@ import sys
 
 import pytest
 
+from agent_browser import cli
 from agent_browser.browser import validate_url
 from agent_browser.cli import main
 from agent_browser.config import BrowserError, BrowserPaths
@@ -48,6 +49,40 @@ def test_status_does_not_start_browser_or_create_runtime(tmp_path, monkeypatch, 
     result = json.loads(capsys.readouterr().out)
     assert result["running"] is False
     assert result["state"] == "stopped"
+    assert not home.exists()
+
+
+def test_install_skills_emits_project_routing_without_starting_browser_or_daemon(tmp_path, monkeypatch, capsys):
+    project = tmp_path / "project"
+    project.mkdir()
+    home = tmp_path / "agent-data"
+    monkeypatch.setenv("AGENT_BROWSER_HOME", str(home))
+
+    def unexpected_runtime(*args, **kwargs):
+        pytest.fail("Installing instructions must not load a browser profile or contact/start a daemon.")
+
+    monkeypatch.setattr(BrowserPaths, "load", unexpected_runtime)
+    monkeypatch.setattr(cli.client, "start", unexpected_runtime)
+    monkeypatch.setattr(cli.client, "request", unexpected_runtime)
+    assert main(["install-skills", "all", "--project", str(project)]) == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    result = json.loads(captured.out)
+    assert result["event"] == "skills.installed"
+    assert result["project"] == str(project.resolve())
+    assert result["agents"] == ["claude", "codex", "opencode", "omp"]
+    assert result["routing"] == {
+        "mode": "project_instructions", "competing_tools_disabled": False,
+    }
+    assert result["files"] == [
+        {"path": str(project / ".claude/skills/agent-browser/SKILL.md"), "status": "installed", "agents": ["claude"]},
+        {"path": str(project / ".agents/skills/agent-browser/SKILL.md"), "status": "installed", "agents": ["codex", "omp"]},
+        {"path": str(project / ".opencode/skills/agent-browser/SKILL.md"), "status": "installed", "agents": ["opencode"]},
+        {"path": str(project / "CLAUDE.md"), "status": "installed", "agents": ["claude"]},
+        {"path": str(project / "AGENTS.md"), "status": "installed", "agents": ["codex", "opencode", "omp"]},
+    ]
+    for item in result["files"]:
+        assert result["command"] in Path(item["path"]).read_text(encoding="utf-8")
     assert not home.exists()
 
 

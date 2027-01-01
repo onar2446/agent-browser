@@ -1,11 +1,19 @@
 ---
 name: agent-browser
-description: Use the dedicated local Agent Browser for web browsing, persistent login sessions, page actions, and Secret Box credential entry instead of creating temporary or personal browser profiles.
+description: Use Agent Browser CLI exclusively for browser tasks in this project, not Playwright MCP or another browser client. Reuse persistent sessions and isolated Secret Box credential entry; report blockers instead of switching tools.
 ---
 
 # Agent Browser
 
 Use the shared local browser daemon and its dedicated persistent profile. This skill is instructions, not an extra browser tool or an MCP server. It grants no extra permissions. Run commands through the agent's normal terminal tool and obey its approval policy.
+
+## Browser routing policy
+
+Use Agent Browser CLI for this project's browser work even when Playwright MCP or another browser tool is available. Do not substitute Puppeteer, Selenium, browser-use, direct CDP, standalone browser scripts, or another MCP browser. Do not attach a second client to the profile. Agent Browser's own internal browser libraries are part of the CLI, not competing clients.
+
+If the CLI, its skill, the browser, permission, or a required operation is unavailable, stop browser work and report the blocker. Do not silently fall back, download an alternative, bypass output restrictions, or change host tool settings. If other project instructions conflict, report that conflict and ask for a policy decision rather than choosing another browser.
+
+The installer also places this routing policy in project startup instructions: `CLAUDE.md` for Claude, or `AGENTS.md` for Codex, omp, and OpenCode. Verify that the host loads those instructions. Neither this skill nor those files technically disables another tool: for enforced blocking, the user must disable/remove competing browser MCP servers/tools or deny them through the host's supported permissions, reload, and verify the tool list. Instructions cannot guarantee model compliance or override higher-priority policy.
 
 ## Exact local command
 
@@ -97,6 +105,6 @@ To install this skill into a chosen existing project, replace the example path:
 {{COMMAND}} install-skills all --project '/absolute/path/to/your/project'
 ```
 
-Skill locations: Claude Code `.claude/skills/agent-browser/SKILL.md`; Codex and omp `.agents/skills/agent-browser/SKILL.md`; OpenCode `.opencode/skills/agent-browser/SKILL.md`. No agent config is edited or permission auto-approved. Reload/restart the agent if needed. omp must have its Agents project skill provider enabled; load `skill://agent-browser` or `/skill:agent-browser` when supported. If automatic discovery is disabled, explicitly tell the agent to read the installed file instead of guessing configuration.
+Skill locations: Claude Code `.claude/skills/agent-browser/SKILL.md`; Codex and omp `.agents/skills/agent-browser/SKILL.md`; OpenCode `.opencode/skills/agent-browser/SKILL.md`. The installer also creates or appends a marked routing block to root `CLAUDE.md` or `AGENTS.md`, preserving existing instructions. Matching content is unchanged; edited skills or edited/malformed managed blocks are conflicts, never overwritten. Review old installations before removing only the obsolete Agent Browser content and reinstalling. No agent settings, MCP registrations, or execution permissions are changed or auto-approved. Reload/restart the agent in this project and verify its startup rules are loaded. omp must have its Agents project skill provider enabled for skill discovery; load `skill://agent-browser` or `/skill:agent-browser` when supported. If skill discovery is disabled, explicitly read the installed file instead of guessing configuration.
 
 Primary discovery documentation: [Claude Code](https://code.claude.com/docs/en/skills), [Codex](https://developers.openai.com/codex/skills), [OpenCode](https://opencode.ai/docs/skills), [omp](https://github.com/can1357/oh-my-pi/blob/main/docs/skills.md).

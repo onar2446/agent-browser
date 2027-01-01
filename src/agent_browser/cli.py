@@ -105,7 +105,7 @@ def parser() -> argparse.ArgumentParser:
     for name in ("email-selector", "password-selector", "submit-selector", "success-selector"):
         login.add_argument("--" + name, required=True)
     login.add_argument("--ref", help="Choose saved credentials if this site has several references.")
-    skills = commands.add_parser("install-skills", help="Install project-scoped skills without overwriting edits.")
+    skills = commands.add_parser("install-skills", help="Install browser skills and CLI-only project rules; preserve user edits.")
     skills.add_argument("agent", choices=("claude", "codex", "opencode", "omp", "all"))
     skills.add_argument("--project", type=Path)
     return root
