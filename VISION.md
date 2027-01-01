@@ -4,7 +4,7 @@
 
 The project is now a local tool implemented in Python 3.11 or later, not just a folder containing an idea. It includes a CLI and background daemon, persistent profiles, page and file actions, an encrypted vault with origin-bound references, Secret Box, a `login` command with a caller-defined success indicator, a Skills installer, and two local installation scripts.
 
-The available browser choices are `chrome`, `brave`, `chromium`, and `firefox`. The first three use Patchright; Firefox uses the optional Camoufox integration with `camoufox==0.4.11` and `playwright==1.58.0`. These are implemented paths, not a claim of comprehensive validation. Windows with Brave has been tested previously, but there is no clean full-suite result. Native Linux, macOS, Firefox, and OS keyring validation have not been established. See the [README](README.md) for the verification scope. MCP is not implemented; it may be added later as a wrapper if needed, but is not required to use the tool.
+The available browser choices are `chrome`, `brave`, `chromium`, and `firefox`. The first three use Patchright; Firefox uses the optional Camoufox integration with `camoufox==0.4.11` and `playwright==1.58.0`. These are implemented paths, not a claim of comprehensive validation. Windows with Brave has been tested previously, but there is no clean full-suite result. Native platform, browser, and credential-service verification are tracked separately in the README support matrix. See the [README](README.md) for the verification scope. MCP is not implemented; it may be added later as a wrapper if needed, but is not required to use the tool.
 
 ## Problem and goal
 

@@ -1,6 +1,6 @@
 # User Flows
 
-These flows describe the current implementation, not completed test results. Windows with Brave has been tested previously, but there is no clean full-suite result. Native Linux, macOS, Firefox, and OS keyring validation have not been established. See the [README](README.md) for the verification scope. The short command examples here assume `agent-browser` is run from the installed environment; the full PowerShell form and installation steps are in the [README](README.md).
+These flows describe the current implementation, not completed test results. Windows with Brave has been tested previously, but there is no clean full-suite result. Native platform, browser, and credential-service verification are tracked separately in the README support matrix. See the [README](README.md) for the verification scope. The short command examples here assume `agent-browser` is run from the installed environment; the full PowerShell form and installation steps are in the [README](README.md).
 
 ## Setup and browser selection
 

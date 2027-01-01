@@ -35,4 +35,7 @@ agent_browser = ["secret_box.html", "secret_box_background.webp", "integrations/
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["browser: launches a real installed browser with a temporary agent profile"]
+markers = [
+    "browser: launches a real installed browser with a temporary agent profile",
+    "native_keyring: opt-in native OS keyring integration using synthetic data and temporary storage",
+]

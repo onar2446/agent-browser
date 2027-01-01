@@ -2,7 +2,7 @@
 
 A local, CLI-first browser tool with persistent agent profiles, a background daemon, page and file actions, an encrypted credential vault, isolated Secret Box input, and installable agent skills. Login uses an explicit success selector rather than assuming that submitting a form worked.
 
-Browser choices are `chrome`, `brave`, `chromium`, and `firefox`. Implemented launch paths do not mean every platform or browser version has been tested. Local workflows have been exercised on Windows with Brave; native Linux, macOS, Firefox, and OS keyring integration remain unverified.
+Browser choices are `chrome`, `brave`, `chromium`, and `firefox`. Implemented launch paths do not mean every platform or browser version has been tested. See the [support matrix](#support-matrix) for the distinction between implemented paths, isolated CI checks, and real integration verification.
 
 `Agent Browser` is a working name. The tool uses a dedicated agent profile instead of your personal browser profile or a temporary profile for every command. A profile retains browser state that the browser and website allow it to retain, not model memory or conversation history. Playwright and Puppeteer can also use persistent profiles; this project brings browser lifecycle, credential handling, and agent integration into one local tool.
 
@@ -173,17 +173,53 @@ Replace `all` with `claude`, `codex`, `opencode`, or `omp` to select one target.
 
 The installer binds instructions to the actual Python interpreter and appropriate shell syntax, and checks destinations before writing. It leaves matching content unchanged and refuses to overwrite modified files or linked paths. It does not change agent configuration or approve execution permissions. Reload the agent when needed. In omp, enable the Agents project skills provider, then use `skill://agent-browser` or `/skill:agent-browser` where supported. If discovery is disabled, explicitly request that the installed file be read. Moving or deleting the environment requires regenerating instructions while preserving user changes. A skill is instructions, not a browser or shared memory. MCP is not implemented and is not needed for this integration.
 
+## Support matrix
+
+| Component | Environment | Implemented path | Integration verification |
+| --- | --- | --- | --- |
+| Browser | Windows + Brave | Patchright with a dedicated persistent profile | Previous local browser, daemon, and synthetic login workflows exercised. Not a claim of a clean full-suite result. |
+| Browser | Windows + Chrome or Chromium | Chrome channel or explicitly installed Patchright Chromium | Not established by the Brave checks. |
+| Browser | Linux + Chrome, Brave, or Chromium | Patchright launch paths | Native integration not established. The optional CI browser job is separate from isolated tests. |
+| Browser | macOS + Chrome, Brave, or Chromium | Patchright launch paths | Native integration not established. |
+| Browser | Windows, Linux, or macOS + Firefox | Optional pinned Camoufox integration | Native integration not established; this is not stock Firefox support. |
+| Vault key | Windows Credential Manager | Native `WinVaultKeyring`, without a fallback | Verified locally with synthetic save, process exit, fresh-process retrieval, wrong-origin refusal, and test key cleanup. Reproducible opt-in check below; ordinary unit tests use injected keys. |
+| Vault key | macOS Keychain | Approved native keyring backend | Native integration not established. |
+| Vault key | Linux Secret Service | Approved native keyring backend | Native integration not established. |
+
+Isolated CI tests and package builds on an operating system do not establish that its real browser or native credential service works. A manual browser CI run and a native keyring run are separate checks, not a clean-install trial.
+
+### Native Windows keyring check
+
+Install the test extra in the project environment, then explicitly opt in from PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[test]"
+$env:AGENT_BROWSER_NATIVE_KEYRING_TEST = "1"
+try {
+    .\.venv\Scripts\python.exe -m pytest tests/test_native_keyring.py -q
+} finally {
+    Remove-Item Env:AGENT_BROWSER_NATIVE_KEYRING_TEST -ErrorAction SilentlyContinue
+}
+```
+
+This check requires the actual Windows Credential Manager backend. It uses a new temporary storage root and synthetic credentials, saves in one Python process, waits for it to exit, resolves in a fresh process, rejects another origin, and deletes the test record and its temporary keyring entry. It does not inject a key, read personal browser data, or print credentials or keys. It does not establish persistence across an OS reboot or validate the full Secret Box UI against the native service.
+
+### Automated checks
+
+GitHub Actions separates isolated code/tests from package building and optional integration checks. Ordinary jobs do not access a real credential store or launch a browser. Native keyring and browser checks require an explicit manual workflow request and their respective environments. See [CI](.github/workflows/ci.yml) for exact commands and the latest run results; a workflow file alone is not a passing result.
+
 ## Verification scope
 
 Previous local Windows/Brave checks exercised daemon sharing, concurrent commands, manual closure, cookies and localStorage persistence for two sites after restart, and page and file actions. An integrated workflow exercised isolated English/LTR Secret Box at 480px and 375px widths, encrypted synthetic credential storage, login and reference reuse, refusal of a different origin, and sensitive-output blocking. An earlier targeted vault and end-to-end run reported **111 passed, 4 skipped**; the skips involved symlink privileges unavailable in that environment. Vault tests used an injected key, not native OS keyring integration.
 
-There is no clean final full-suite result for the current release. Native Linux, macOS, Firefox, and OS keyring integration remain unverified. A local test session does not establish session persistence on every website or compatibility with every agent.
+There is no clean final full-suite result for the current release. See the support matrix and CI run results for individual verification scopes. Native Linux/macOS browser and keyring integration and Firefox integration remain unverified unless a corresponding check is explicitly reported. A local test session does not establish session persistence on every website or compatibility with every agent. A clean installation trial from the release archive has not been performed.
 
 ## Documentation
 
 - [Vision and requirements](VISION.md)
 - [User workflows](USER-FLOWS.md)
 - [Decisions and open questions](DECISIONS.md)
+- [Security policy and private vulnerability reporting](SECURITY.md)
 
 ## License
 

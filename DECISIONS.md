@@ -74,7 +74,7 @@ These are implementation decisions, not additional product requirements.
 
 ## Open Questions and Scope Limits
 
-- Local workflows passed the Windows and Brave tests described in the README. Integration verification with the native keyring service is still pending. Other browsers and native Linux and macOS operation need separate verification, including keyring behavior and environment restrictions. Unobserved success must not be claimed.
+- Local workflows passed the Windows and Brave tests described in the README. The README support matrix distinguishes native keyring persistence checks from browser workflows and isolated CI results. Other browsers and native Linux and macOS operation need separate integration verification, including keyring behavior and environment restrictions. Unobserved success must not be claimed.
 - Selectors, login indicators, and multi-page workflows vary between sites. The current interface requires them to be specified explicitly; it is not a universal login detector or an automated MFA diagnostic system.
 - There is no public interface for vault import or export, key rotation, or migration between devices, and no encryption of the entire browser profile. These capabilities need a separate design; weaker storage is not a remedy for a lost key.
 - There are no separate permissions or task isolation between agents or tabs in the shared context. If needed, these require a separate decision and design; serializing actions must not be assumed sufficient.
