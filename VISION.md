@@ -1,57 +1,57 @@
-# الرؤية والمتطلبات
+# Vision and Requirements
 
-## حالة التنفيذ
+## Implementation status
 
-المشروع الآن أداة محلية منفذة بـPython 3.11 أو أحدث، وليس فولدر فكرة فقط. توجد CLI وBackground Daemon، وبروفايلات مستمرة، وإجراءات صفحات وملفات، وخزنة مشفرة مع مراجع مرتبطة بالأصل، وSecret Box، وأمر `login` بمؤشر نجاح يحدده المستدعي، ومثبّت Skills وسكربتا تثبيت محليان.
+The project is now a local tool implemented in Python 3.11 or later, not just a folder containing an idea. It includes a CLI and background daemon, persistent profiles, page and file actions, an encrypted vault with origin-bound references, Secret Box, a `login` command with a caller-defined success indicator, a Skills installer, and two local installation scripts.
 
-المتصفحات القابلة للاختيار هي `chrome` و`brave` و`chromium` و`firefox`. الثلاثة الأولى عبر Patchright؛ Firefox عبر Camoufox الاختياري بإصداري `camoufox==0.4.11` و`playwright==1.58.0`. هذا وصف لمسارات التنفيذ، لا دعوى تحقق شامل. التحقق النهائي على Windows وBrave معلق؛ لا توجد هنا دعوى اختبار أصلي لـLinux أو macOS أو Firefox. MCP غير منفذ؛ يمكن أن يضاف لاحقًا كـWrapper عند الحاجة، وليس شرطًا للاستخدام.
+The available browser choices are `chrome`, `brave`, `chromium`, and `firefox`. The first three use Patchright; Firefox uses the optional Camoufox integration with `camoufox==0.4.11` and `playwright==1.58.0`. These are implemented paths, not a claim of comprehensive validation. Windows with Brave has been tested previously, but there is no clean full-suite result. Native Linux, macOS, Firefox, and OS keyring validation have not been established. See the [README](README.md) for the verification scope. MCP is not implemented; it may be added later as a wrapper if needed, but is not required to use the tool.
 
-## المشكلة والهدف
+## Problem and goal
 
-إعداد متصفح Agent من جديد يكرر خطوات التوصيل، والبروفايل المؤقت لا يحمل جلسات سابقة. يمكن تشغيل Playwright وPuppeteer ببروفايلات مستمرة؛ ليست المشكلة قصورًا عامًا فيهما. يوفر المشروع تشغيلًا محليًا موحدًا ببروفايل مخصص وأوامر ثابتة ومجرى منفصل لإدخال بيانات الدخول.
+Setting up an agent's browser again means repeating connection steps, and a temporary profile has no previous sessions. Playwright and Puppeteer can use persistent profiles; this is not a general limitation of either tool. This project provides a consistent local setup with a dedicated profile, stable commands, and a separate path for entering credentials.
 
-النتيجة المطلوبة: يعود الـAgent إلى الموقع في البروفايل نفسه، ويستفيد من جلسة ما زالت صالحة. عند الحاجة لإعادة الدخول، يستخدم مرجعًا محفوظًا بدل مطالبة المستخدم بإرسال كلمة السر في الشات. لا توجد مراقبة خلفية تعيد الدخول من تلقاء نفسها لكل المواقع؛ يستدعي الـAgent أمر `login` ضمن مهمة مفوضة، وبـselectors فعلية ومؤشر نجاح مناسب.
+The intended result is that an agent returns to a site in the same profile and can use a session that is still valid. When another login is needed, it uses a saved reference instead of asking the user to send a password in chat. There is no background monitor that automatically logs back into every site; the agent calls `login` as part of an authorized task, using actual selectors and an appropriate success indicator.
 
-الفكرة مستلهمة من تجربة المتصفح والـCredentials في Meta Muse بحسب وصف المستخدم، دون ادعاء معرفة تنفيذه الداخلي أو مطابقته. `Agent Browser` اسم عمل مؤقت.
+The idea was inspired by the browser and credentials experience in Meta Muse as described by the user, without claiming knowledge of its internal implementation or equivalence to it. `Agent Browser` is a temporary working name.
 
-## البروفايل ليس ذاكرة الموديل
+## A profile is not model memory
 
-البروفايل يحتفظ ببيانات المتصفح التي يسمح بحفظها، ومنها cookies وlocalStorage. لا يحول session cookies إلى cookies دائمة، ولا يضمن استرجاع تبويبات أو حالة ذاكرة الصفحة، ولا يمنع انتهاء الجلسة أو إلغاءها من الموقع أو اشتراط إعادة مصادقة. الإغلاق المنظم أفضل طريق لحفظ الحالة، لكنه لا يغيّر سياسة الموقع أو المتصفح.
+The profile keeps browser data that the browser allows it to save, including cookies and localStorage. It does not turn session cookies into persistent cookies, guarantee that tabs or in-memory page state will be restored, or prevent a site from expiring or revoking a session or requiring authentication again. A graceful shutdown is the best way to save state, but it does not change site or browser policies.
 
-ذاكرة الموديل وتاريخ المحادثة منفصلان. حفظ البروفايل لا ينقل المحادثات أو يجعل كل Agent يتذكر الأداة. الـSkill توجه الأداة إلى CLI والمتصفح الصحيحين، وتحتاج إلى اكتشافها وصلاحية تشغيل الأوامر؛ لا تمنح صلاحيات جديدة ولا تخلق ذاكرة موحدة.
+Model memory and conversation history are separate. Saving a profile does not transfer conversations or make every agent remember the tool. The Skill directs the agent to the correct CLI and browser, but the agent must discover it and have permission to run commands. It grants no new permissions and creates no shared memory.
 
-## المتطلبات المتحققة في مسارات التنفيذ
+## Requirements covered by the implementation
 
-- **محلي وCLI-first:** أداة مستقلة تعمل عبر أوامر طرفية. الـDaemon واجهة داخلية، لا MCP ولا خادمًا عامًا.
-- **متصفح مخصص:** البروفايل تحت جذر بيانات المشروع التشغيلي، لا بروفايل المتصفح الشخصي. Chrome افتراضي، والاختيارات الأخرى صريحة. تثبيت المتصفحات لا يحدث تلقائيًا أثناء التشغيل.
-- **جلسة مشتركة:** Daemon واحد لكل نوع متصفح وجذر بيانات، يملك السياق حتى بعد خروج CLI. قفل بروفايل يمنع عملية متنافسة، وقفل إجراءات ينسق التحكم. لا يوجد عزل حسابات أو صلاحيات أو تبويبات بين الـAgents المشاركين.
-- **وضع مرئي أو headless:** الوضع المرئي افتراضي، وSecret Box وتدخل المستخدم يحتاجانه. تغيير وضع مثيل قائم يحتاج إيقافًا وبدءًا جديدين، لا إظهارًا حيًا للنافذة.
-- **التحكم بالصفحات والملفات:** تنقل وتبويبات ونقر وتعبئة عامة ومفاتيح واختيار وتحديد وانتظار ورجوع وتقدم وتحديث وإغلاق، مع snapshot وscreenshot وفق حدود الحساسية. رفع الملفات صريح، والتنزيل إلى ملفات مولدة دون تنفيذ.
-- **Secret Box منفصل عن الشات:** نموذج محلي مؤقت في سياق غير مستمر خارج تبويبات الـAgent. الواجهة إنجليزية وLTR بتصميم داكن، تعرض الموقع وحقلي الإيميل وكلمة السر وأزرار الحفظ والإلغاء والإظهار. ليست لوحة إدارة شاملة للخزنة.
-- **حفظ مشفر لإعادة الاستخدام:** الخزنة تحفظ الإيميل وكلمة السر، لا لاستخدام واحد فقط. المفتاح في OS keyring أصلي معتمد، ولا يوجد fallback غير آمن. تعرض الأداة المراجع والأصول دون القيم، وتتيح الحذف.
-- **مراجع exact origin:** يطابق المرجع البروتوكول والمضيف والمنفذ المطبعين، لا النطاقات الفرعية تلقائيًا. HTTPS مطلوب خارج loopback المحلي. تتحقق التعبئة من أصل الصفحة ووجهة النموذج.
-- **تسجيل دخول قابل للتحقق:** `login` يتطلب selectors الإيميل وكلمة السر والإرسال والنجاح. يفحص حالة الدخول أولًا، ثم يستخدم السجل الموافق أو يفتح Secret Box عند غيابه. لا يعلن النجاح لمجرد الضغط أو التنقل.
-- **تعليمات تكامل قابلة للتثبيت:** `install-skills` يستهدف Claude Code وCodex وOpenCode وomp داخل مشروع موجود، ولا يستبدل ملفات المستخدم المعدلة أو يغير إعدادات الصلاحيات. وجود التعليمات لا يثبت التوافق مع كل إصدار من الأدوات.
-- **تثبيت مصدر محلي:** `install.ps1` و`install.sh` ينشئان بيئة محلية ويثبتان الحزمة من النسخة الحالية، دون تنزيل متصفحات أو تثبيت Skills ضمنيًا؛ تنزيل اعتماديات pip منفصل عن جلب مصدر المشروع.
+- **Local and CLI-first:** A standalone tool operated through terminal commands. The daemon is an internal interface, not MCP or a public server.
+- **Dedicated browser:** The profile lives under the tool's operational data root, separate from the source folder, not in the user's personal browser profile. Existing data roots are distinct from the source checkout. Chrome is the default; other choices are explicit. Browsers are not installed automatically at runtime.
+- **Shared session:** One daemon per browser type and data root owns the context even after the CLI exits. A profile lock prevents competing processes, and an action lock coordinates control. There is no account, permission, or tab isolation between agents sharing the context.
+- **Headed or headless mode:** Headed mode is the default and is required for Secret Box and user intervention. Changing the mode of a running instance requires stopping and restarting it; a headless window cannot be shown in place.
+- **Page and file control:** Navigation, tabs, clicks, general text entry, keys, selection and checking controls, waits, back, forward, reload, and close, plus snapshots and screenshots subject to sensitivity restrictions. Uploads are explicit, and downloads are saved to generated files without execution.
+- **Secret Box separate from chat:** A temporary local form in a nonpersistent context outside the agent's tabs. Its interface is English, left-to-right, and dark-themed, with the site, email and password fields, and save, cancel, and reveal controls. It is not a full vault management interface.
+- **Encrypted storage for reuse:** The vault stores email addresses and passwords for reuse, not just one-time use. The key is held in a supported native OS keyring, with no insecure fallback. The tool lists references and origins without their values and supports deletion.
+- **Exact-origin references:** A reference matches the normalized scheme, host, and port; it does not automatically match subdomains. HTTPS is required outside local loopback. Filling checks both the page origin and the form destination.
+- **Verifiable login:** `login` requires selectors for the email, password, submit control, and success indicator. It checks the signed-in state first, then uses a matching entry or opens Secret Box if none exists. Clicking or navigating alone does not count as success.
+- **Installable integration instructions:** `install-skills` targets Claude Code, Codex, OpenCode, and omp in an existing project, without replacing user-modified files or changing permission settings. The presence of instructions does not establish compatibility with every version of these tools.
+- **Local source installation:** `install.ps1` and `install.sh` create a local environment and install the package from the current checkout, without implicitly downloading browsers or installing Skills. Downloading pip dependencies is separate from obtaining the project source.
 
-## الحدود الأمنية المقصودة
+## Intended security boundaries
 
-القيم الخام تعبر من المستخدم إلى الخزنة ثم إلى حقول موقعها داخل طبقة التنفيذ، لا إلى نتائج الموديل. كلمة السر تظهر للموقع المقصود أثناء الدخول كالمعتاد. التشفير والتقييد بالأصل وتنقيح المخرجات طبقات متكاملة، وليست ادعاء استحالة التسرب أو عزل نظام التشغيل.
+Raw values pass from the user to the vault and then to their site's fields inside the execution layer, not into model results. As with a normal login, the intended site receives the password. Encryption, origin restrictions, and output redaction are complementary layers, not a claim that leaks are impossible or that the tool provides operating-system isolation.
 
-تحميل أسرار الخزنة يجهز التنقيح قبل مخرجات الصفحة؛ تعطل فتح خزنة موجودة لا يبرر الاستمرار بمخرجات صفحة غير محمية. `status` و`stop` يظلان مساري إدارة منفصلين عن قراءة محتوى الصفحة. تُحجب snapshot وscreenshot بعد استخدام بيانات الدخول للسياق المشترك، مع علامة حساسية تستمر بعد إعادة التشغيل وحذف المرجع. لا يوجد مسار موثق لتعطيل هذه السياسة لتصوير حساب حساس.
+Loading vault secrets prepares redaction before page output. Failure to open an existing vault does not justify continuing with unprotected page output. `status` and `stop` remain management paths separate from reading page content. Snapshots and screenshots are blocked for the shared context after credentials are used, with a sensitivity marker that survives restarts and reference deletion. There is no documented way to disable this policy to capture a sensitive account.
 
-الخزنة مشفرة، لكن بروفايل المتصفح ليس مشفرًا بواسطة الخزنة. cookies وملفات الموقع والتنزيلات واللقطات بيانات حساسة أيضًا. صلاحيات الملفات وloopback لا تحمي من برنامج يعمل بحساب المستخدم نفسه أو مسؤول النظام. كما أن التنقيح لا يكتشف بالضرورة كل سر مجهول أو كل محتوى حساس يعرضه الموقع.
+The vault is encrypted, but the browser profile is not encrypted by the vault. Cookies, site files, downloads, and screenshots are sensitive data too. File permissions and loopback do not protect against software running as the same user or a system administrator. Redaction also cannot necessarily detect every unknown secret or every piece of sensitive content shown by a site.
 
-خادم Secret Box قصير العمر، بمهلة إدخال افتراضية 180 ثانية. إذا دخل طلب الحفظ إلى OS keyring، قد تنتظر الأداة نتيجته بعد المهلة أو إغلاق الواجهة؛ لا يمكن وعد المستخدم بأن انتهاء واجهة الإدخال ألغى عملية نظام بدأت بالفعل.
+The Secret Box server is short-lived, with a default input timeout of 180 seconds. If a save request has entered the OS keyring, the tool may wait for its result beyond the timeout or after the interface closes. Users cannot be promised that the input window's timeout cancels a system operation that has already started.
 
-## حدود لا يغيّرها التنفيذ
+## Limits the implementation does not change
 
-- لكل موقع سلطة إنهاء جلساته أو رفض بيانات الدخول. لا تُنقل cookies موقع إلى آخر، ولا يُضمن دوام كل session cookie عبر إغلاق كامل.
-- MFA وpasskeys وCAPTCHA خطوات المستخدم وحده. لا تتجاوزها الأداة، ولا تستقبل رموزها في الشات أو CLI.
-- `signed_in` مرتبط بصحة مؤشر النجاح الذي قدمه المستدعي. مؤشر عام أو ظاهر لغير المسجل لا يثبت دخولًا؛ يجب اختيار مؤشر حساب محدد من الصفحة الفعلية.
-- `needs_user` يعني غياب تأكيد النجاح، لا تشخيصًا آليًا بأن السبب MFA تحديدًا. لا توجد محاولات دخول متكررة بلا حد.
-- دعم Camoufox ليس دعم Firefox العادي أو كل إصداراته. دعم Chromium-family يحتاج متصفحًا متوافقًا ومثبتًا؛ نجاح Brave لا يثبت Chrome أو العكس.
-- تعدد أوامر الرحلة لا يجعلها معاملة معزولة عن Agent آخر؛ يلزم تنسيق استخدام السياق المشترك.
-- فقد مفتاح OS keyring أو تعذر خدمته لا يعالجان بملف مفتاح بديل أو مخزن نصي. نقل الخزنة بين الأجهزة أو جذور التخزين ليس مسار استيراد معتمدًا.
+- Each site can end its sessions or reject credentials. Cookies are not transferred between sites, and not every session cookie is guaranteed to survive a full shutdown.
+- MFA, passkeys, and CAPTCHA are for the user alone. The tool does not bypass them or accept their codes in chat or the CLI.
+- `signed_in` depends on the correctness of the caller's success indicator. A generic indicator, or one visible to signed-out visitors, does not prove a login. Choose an account-specific indicator from the actual page.
+- `needs_user` means success was not confirmed, not an automatic diagnosis that MFA is the cause. There are no unlimited login retries.
+- Camoufox support does not mean support for ordinary Firefox or all its versions. Chromium-family support requires a compatible installed browser; success with Brave does not establish success with Chrome, or vice versa.
+- A sequence of commands is not a transaction isolated from another agent. Use of the shared context requires coordination.
+- A lost OS keyring key or unavailable keyring service is not handled by an alternative key file or plaintext store. Moving the vault between devices or storage roots is not a supported import path.
 
-لأوامر الاستخدام والتثبيت راجع [تعريف المشروع](README.md)، وللتدفق الفعلي [رحلات الاستخدام](USER-FLOWS.md)، وللاختيارات والحدود الباقية [القرارات والمسائل المعلقة](DECISIONS.md).
+For installation and usage commands, see the [project overview](README.md). For the actual workflows, see [User Flows](USER-FLOWS.md). For choices and remaining limits, see [Decisions and Open Questions](DECISIONS.md).

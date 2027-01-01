@@ -1,47 +1,49 @@
 # Agent Browser
 
-الحالة: تنفيذ محلي بـPython وCLI وBackground Daemon، مع إجراءات الصفحات والملفات، وخزنة بيانات دخول مشفرة، وSecret Box، ومسار تسجيل دخول بمؤشر نجاح صريح، ومثبّت Skills. خيارات المتصفح `chrome` و`brave` و`chromium` و`firefox`؛ وجود المسار البرمجي لا يعني أنه اختُبر على كل منصة أو إصدار. اجتازت الرحلات المحلية اختبارات على Windows وBrave؛ لا توجد هنا دعوى تحقق أصلي على Linux أو macOS أو Firefox.
+A local, CLI-first browser tool with persistent agent profiles, a background daemon, page and file actions, an encrypted credential vault, isolated Secret Box input, and installable agent skills. Login uses an explicit success selector rather than assuming that submitting a form worked.
 
-`Agent Browser` اسم عمل مؤقت. الأداة تخصص بروفايلًا للـAgent بدل استخدام المتصفح الشخصي أو إنشاء بروفايل مؤقت لكل أمر. البروفايل يحفظ حالة المواقع التي يسمح المتصفح والموقع بحفظها، لا ذاكرة الموديل أو تاريخ المحادثة. يمكن تشغيل Playwright وPuppeteer ببروفايلات مستمرة أيضًا؛ الهدف هنا تنظيم التشغيل والأسرار والتكامل في أداة محلية واحدة.
+Browser choices are `chrome`, `brave`, `chromium`, and `firefox`. Implemented launch paths do not mean every platform or browser version has been tested. Local workflows have been exercised on Windows with Brave; native Linux, macOS, Firefox, and OS keyring integration remain unverified.
 
-## التثبيت من المصدر المحلي
+`Agent Browser` is a working name. The tool uses a dedicated agent profile instead of your personal browser profile or a temporary profile for every command. A profile retains browser state that the browser and website allow it to retain, not model memory or conversation history. Playwright and Puppeteer can also use persistent profiles; this project brings browser lifecycle, credential handling, and agent integration into one local tool.
 
-يلزم Python 3.11 أو أحدث مع `venv`. من نسخة محلية موثوقة من المشروع على Windows، في PowerShell:
+## Install from local source
+
+Python 3.11 or newer with `venv` is required. From a trusted local copy of the project, run the following in PowerShell on Windows:
 
 ```powershell
 powershell -NoProfile -File .\install.ps1
 .\.venv\Scripts\python.exe -m agent_browser --help
 ```
 
-وعلى Linux أو macOS، يوجد مسار تثبيت محلي؛ هذا ليس إعلانًا باختباره أصليًا عليهما:
+A local installation path is also provided for Linux and macOS. Its availability is not a claim of native testing on those systems:
 
 ```sh
 sh ./install.sh
 ./.venv/bin/python -m agent_browser --help
 ```
 
-ينشئ السكربتان `.venv` داخل المشروع أو يعيدان استخدام البيئة المحلية المتوافقة، ويثبتان الحزمة المحلية في editable mode. قد ينزل pip حزم الاعتماد؛ لا يجلب السكربت مصدر المشروع، ولا يثبت متصفحًا، ولا يعدّل Skills أو إعدادات Agents تلقائيًا. لا تستخدم سكربت تثبيت بعيدًا منقولًا مباشرة إلى shell. لا تحتاج إلى تثبيت اعتماديات الاختبار لاستخدام الأداة.
+Both scripts create a project-local `.venv` or reuse a compatible local environment, then install the local package in editable mode. Pip may download dependencies. The scripts do not fetch project source, install browsers, install skills, or change agent settings automatically. Do not pipe a remote installation script directly into a shell. Test dependencies are not needed to use the tool.
 
-يمكن استخدام `agent-browser` من البيئة المثبتة بدل `python -m agent_browser`. الأمثلة التالية لـPowerShell من فولدر المشروع؛ استخدم مسار المفسر الكامل الذي يطبعه المثبّت عند العمل من فولدر آخر.
+You can use `agent-browser` from the installed environment instead of `python -m agent_browser`. The examples below use PowerShell from the project directory. When working elsewhere, use the full interpreter path printed by the installer.
 
-### اختيار المتصفح
+### Choose a browser
 
-| `--browser` | مسار التشغيل والمتطلبات |
+| `--browser` | Launch path and requirements |
 | --- | --- |
-| `chrome` | الافتراضي؛ Chrome مثبت محليًا، عبر Patchright وبروفايل خاص بالـAgent. |
-| `brave` | Brave مثبت محليًا، عبر Patchright؛ يحاول اكتشاف موضعه المعتاد، أو يقبل `--executable`. |
-| `chromium` | Chromium الخاص بـPatchright، أو ملف تنفيذي متوافق محدد صراحة. تثبيت النسخة المرفقة قرار صريح: `python -m patchright install chromium` من البيئة نفسها. |
-| `firefox` | مسار Camoufox الاختياري، وليس تشغيل Firefox الشخصي العادي. يلزم extra باسم `firefox` يثبت `camoufox==0.4.11` و`playwright==1.58.0`، ثم جلب Camoufox صراحة كما أدناه. |
+| `chrome` | Default. Uses a locally installed Chrome through Patchright with a dedicated agent profile. |
+| `brave` | Uses a locally installed Brave through Patchright. Tries standard installation locations or accepts `--executable`. |
+| `chromium` | Uses Patchright's Chromium or an explicitly selected compatible executable. Installing the bundled browser is an explicit choice: run `python -m patchright install chromium` in the same environment. |
+| `firefox` | Optional Camoufox path, not your regular personal Firefox. Requires the `firefox` extra, which pins `camoufox==0.4.11` and `playwright==1.58.0`, followed by an explicit Camoufox download. |
 
 ```powershell
-# اختياري فقط عند اختيار مسار Firefox/Camoufox
+# Optional: only for the Firefox/Camoufox path
 .\.venv\Scripts\python.exe -m pip install -e ".[firefox]"
 .\.venv\Scripts\python.exe -m camoufox fetch
 ```
 
-لا ينزّل بدء المتصفح ملفات متصفحات تلقائيًا. مسار Firefox يحتاج بيانات تثبيت Camoufox حتى مع `--executable`؛ يجب أن يشير الخيار إلى Camoufox متوافق، لا stock Firefox. على Linux قد تلزم مكتبات النظام وشاشة متاحة للوضع المرئي. هذه المتطلبات ليست دليل تحقق على المنصة. لا يضمن Patchright أو Camoufox تجاوز CAPTCHA أو عمل كل موقع.
+Starting a browser does not automatically download browser binaries. The Firefox path requires Camoufox installation data even when using `--executable`; the override must point to a compatible Camoufox build, not stock Firefox. Linux may require system libraries and a display for headed mode. These requirements are not evidence of platform validation. Neither Patchright nor Camoufox guarantees CAPTCHA bypass or compatibility with every website.
 
-## التشغيل والجلسة المشتركة
+## Start and share a session
 
 ```powershell
 .\.venv\Scripts\python.exe -m agent_browser start --browser brave --headed
@@ -49,27 +51,27 @@ sh ./install.sh
 .\.venv\Scripts\python.exe -m agent_browser status --browser brave
 .\.venv\Scripts\python.exe -m agent_browser tabs --browser brave
 
-# استبدل TAB_ID بالمعرف الفعلي من open أو tabs
+# Replace TAB_ID with the actual identifier returned by open or tabs
 .\.venv\Scripts\python.exe -m agent_browser open https://example.org --tab TAB_ID --browser brave
 .\.venv\Scripts\python.exe -m agent_browser stop --browser brave
 ```
 
-الـDaemon يملك المتصفح ويستمر بعد خروج عميل CLI. توجد جلسة مستقلة لكل نوع متصفح وجذر بيانات؛ تتشارك الأدوات التي تستخدم القيمتين نفسيهما السياق والتبويبات، وليست معزولة عن بعضها. معرّفات التبويبات صالحة داخل عمر المثيل فقط. قفل البروفايل يمنع مالكًا ثانيًا، وتسلسل الإجراءات يمنع تنفيذ إجراءات متعارضة في الوقت نفسه؛ لا يحوّل ذلك رحلة متعددة الأوامر إلى معاملة معزولة.
+The daemon owns the browser and continues running after a CLI client exits. Each browser type and data root has its own session. Tools using the same pair share the context and tabs; they are not isolated from each other. Tab IDs are valid only for the lifetime of that instance. A profile lock prevents a second owner, and actions are serialized to avoid conflicting simultaneous operations. A workflow made of several commands is not an isolated transaction.
 
-| الأمر | السلوك |
+| Command | Behavior |
 | --- | --- |
-| `paths` | يعرض جذر البيانات والبروفايل وموضع runtime، دون إنشائها. |
-| `start` | يبدأ Daemon أو يعيد استخدام مثيل متوافق. |
-| `status` | يفحص الحالة دون تشغيل متصفح؛ يميز العامل والمتوقف والحالة غير الصالحة أو غير المستجيبة. |
-| `open [URL]` | يبدأ الخدمة عند الحاجة، ثم ينشئ تبويبًا أو ينقل تبويب `--tab`. الافتراضي `about:blank`. |
-| `tabs` | يعرض معرّفات التبويبات وروابط منقحة من خدمة عاملة. |
-| `stop` | يغلق السياق ويحرر البروفايل وينظف حالة الاتصال قبل تأكيد النجاح؛ تكراره بعد التوقف آمن. |
+| `paths` | Reports the data root, profile, and runtime locations without creating them. |
+| `start` | Starts a daemon or reuses a compatible instance. |
+| `status` | Checks without starting a browser; distinguishes running, stopped, invalid, and unresponsive states. |
+| `open [URL]` | Starts the service if needed, then creates a tab or navigates the tab selected by `--tab`. Defaults to `about:blank`. |
+| `tabs` | Lists tab IDs and sanitized URLs from a running service. |
+| `stop` | Closes the context, releases the profile, and cleans up connection state before reporting success. Safe to repeat after shutdown. |
 
-المتصفح مرئي افتراضيًا؛ `--headless` يخفيه و`--headed` يطلب إظهاره. يقبل `start` و`open` خيار `--executable`. إذا كان مثيل يعمل بالفعل، لا يُغيّر وضعه أو ملفه التنفيذي ضمنيًا: يلزم إيقاف منظم ثم بدء جديد عند تغييرهما، وبعد تنسيق ذلك مع المستخدم وأي مهمة مشتركة. لا يوجد تحويل حي من headless إلى headed. إغلاق نافذة المتصفح ينهي جلسته؛ خروج CLI أو مقاطعته لا يعني إيقاف الـDaemon.
+The browser is headed by default. `--headless` hides it; `--headed` requests a visible window. `start` and `open` accept `--executable`. An existing instance does not silently change mode or executable: coordinate with the user and any shared task, stop it cleanly, then start a new instance. There is no live switch from headless to headed mode. Closing the browser window ends its session; exiting or interrupting a CLI client does not imply daemon shutdown.
 
-## إجراءات الصفحة والملفات
+## Page and file actions
 
-كل إجراء يحتاج خدمة عاملة و`--tab` فعليًا و`--browser` الموافق. هذه أمثلة تركيب، وليست selectors صالحة لكل موقع:
+Each action needs a running service, a real `--tab`, and the matching `--browser`. These are syntax examples, not selectors that work on every website:
 
 ```powershell
 .\.venv\Scripts\python.exe -m agent_browser snapshot --tab TAB_ID --browser brave
@@ -83,100 +85,106 @@ sh ./install.sh
 .\.venv\Scripts\python.exe -m agent_browser screenshot --full-page --tab TAB_ID --browser brave
 ```
 
-توجد كذلك أوامر `back` و`forward` و`reload` و`close`، بالخيارات نفسها للتبويب والمتصفح. حالات `wait` هي `visible` و`hidden` و`attached` و`detached`؛ المهلة الافتراضية عشر ثوانٍ، وحد `wait` الأقصى ثلاثون ثانية. استخدم `--help` للأمر الفرعي لتفاصيل مدخلاته. لا يوجد أمر عام لتنفيذ JavaScript عشوائي.
+`back`, `forward`, `reload`, and `close` use the same tab and browser options. Supported `wait` states are `visible`, `hidden`, `attached`, and `detached`. The default timeout is ten seconds; the maximum `wait` timeout is thirty seconds. Use a subcommand's `--help` for its inputs. There is no general-purpose command for arbitrary JavaScript execution.
 
-`fill` للنص العام غير الحساس فقط، وليس للإيميل أو كلمات السر أو مراجعها. يرفض الحقول المعروفة كحقول دخول والمراجع المكتوبة كنص؛ لا يعني ذلك أنه يكتشف كل سر محتمل. `press` يقبل مفاتيح واختصارات مدعومة، لا نصوصًا أو أجزاء بيانات دخول.
+`fill` is for public, nonsensitive text only, not email credentials, passwords, or credential references. It rejects recognized login fields and references supplied as text; this does not mean it detects every possible secret. `press` accepts supported keys and shortcuts, not arbitrary text or pieces of credentials.
 
 ```powershell
-# استبدل المسار والـselector بقيم فعلية وافق المستخدم عليها
+# Replace the path and selector with actual values approved by the user
 .\.venv\Scripts\python.exe -m agent_browser file upload 'input[type=file]' 'C:\approved\report.pdf' --tab TAB_ID --browser brave
 .\.venv\Scripts\python.exe -m agent_browser file download 'a.download' --tab TAB_ID --browser brave
 ```
 
-الرفع يقبل ملفات محلية صريحة خارج مخزن Agent Browser الخاص، ولا يجيز رفعها دون تفويض المستخدم. التنزيل ينتظر حدث التنزيل ويحفظ ملفًا باسم مولد وامتداد `.bin` في `downloads`؛ لا يشغله ولا يعده آمنًا. تحفظ لقطات الشاشة المسموح بها في `artifacts` باسم مولد. تتضمن النتيجة مسار الملف، لا محتواه.
+Uploads accept explicit local files outside Agent Browser's private storage; the command does not authorize uploading them without user approval. Downloads wait for a download event and save a generated filename with a `.bin` extension under `downloads`. The tool does not execute the file or declare it safe. Permitted screenshots are saved under `artifacts` with generated names. Results include the file path, not its contents.
 
-## Secret Box والخزنة
+## Secret Box and the vault
 
 ```powershell
 .\.venv\Scripts\python.exe -m agent_browser secret capture https://example.com --browser brave
 .\.venv\Scripts\python.exe -m agent_browser secret list --browser brave
-# استبدل secret_REFERENCE بالمرجع المعتم الفعلي المعاد من الأداة
+# Replace secret_REFERENCE with the actual opaque reference returned by the tool
 .\.venv\Scripts\python.exe -m agent_browser secret fill secret_REFERENCE --tab TAB_ID --email-selector 'input[name=email]' --password-selector 'input[type=password]' --browser brave
 .\.venv\Scripts\python.exe -m agent_browser secret delete secret_REFERENCE --browser brave
 ```
 
-- أوامر الأسرار تحتاج Daemon عاملًا. الالتقاط يحتاج متصفحًا مرئيًا، ويفتح واجهة منفصلة في سياق مؤقت غير مستمر، خارج قائمة تبويبات الـAgent.
-- الواجهة **إنجليزية وLTR** بتصميم داكن: تعرض الموقع وحقلي `Email address` و`Password` وزر إظهار كلمة السر، مع `Save credentials` و`Cancel`. حفظ البيانات لا يسجل الدخول.
-- يدخل المستخدم القيم بنفسه في Secret Box فقط، لا في الشات أو argv أو متغيرات البيئة. لا يقرأ الـAgent الواجهة أو رمزها ولا يملؤها آليًا. تعود حالة العملية والمرجع والموقع فقط؛ لا تعود القيم الخام.
-- تحفظ الخزنة الإيميل وكلمة السر مشفرين بـFernet، ومفتاحها في OS keyring أصلي معتمد: Windows Credential Manager أو macOS Keychain أو Linux Secret Service. لا يوجد fallback نصي أو مفتاح بديل في ملف أو اعتماد تلقائي على keyring غير آمن. عند غياب الخدمة الآمنة أو المفتاح الصحيح تفشل العملية بدل إضعاف الحماية.
-- الربط بـ**exact origin**: البروتوكول والمضيف والمنفذ بعد التطبيع؛ ليس بكل الدومينات الفرعية. `https://example.com` و`https://login.example.com` موقعان مختلفان، والمنفذ غير الافتراضي يغير الأصل. تقبل الأسرار HTTPS، وHTTP على loopback فقط للاستخدام المحلي. يحوّل الالتقاط URL إلى أصله دون المسار أو query أو fragment.
-- `secret fill` يتحقق من أصل الصفحة ووجهة النموذج قبل التعبئة. يملأ الحقول داخليًا ولا يضغط إرسالًا. الموقع المقصود يستقبل بيانات دخوله كالمعتاد؛ الحماية هنا من كشفها للموديل، لا إخفائها عن موقع تسجيل الدخول.
-- `secret list` يعرض مراجع ومواقع فقط. `secret delete` يحذف السجل، لا cookies الموقع أو جلسته ولا سياسة حجب المخرجات؛ لا يوجد تعديل مباشر للسجل: التقط بديلًا واحذف المرجع القديم عند الحاجة.
+- Secret commands need a running daemon. Capture requires a headed browser and opens a separate, temporary, nonpersistent context outside the agent's tab list.
+- Secret Box is an English, left-to-right, dark interface. It shows the destination origin, `Email address`, `Password`, a password visibility toggle, `Save credentials`, and `Cancel`. Saving credentials does not sign in.
+- The user enters credentials directly in Secret Box, never in chat, command-line arguments, or environment variables. The agent must not inspect the window or its token or fill it automatically. Results contain the operation state, reference, and origin, not raw credentials.
+- The vault encrypts email and password with Fernet. Its key is stored in an approved native OS keyring: Windows Credential Manager, macOS Keychain, or Linux Secret Service. There is no plaintext fallback, file-based replacement key, or automatic acceptance of an insecure keyring. If the secure service or correct key is unavailable, the operation fails rather than weakening protection.
+- References are bound to the **exact origin**: normalized scheme, host, and port, not every subdomain. `https://example.com` and `https://login.example.com` are different origins; a nondefault port also changes the origin. Credentials require HTTPS except for local loopback HTTP. Capture reduces a URL to its origin, excluding path, query, and fragment.
+- `secret fill` checks the page origin and form destination before filling. It fills internally without submitting. The intended website receives its credentials as usual; this protects them from model output, not from their destination site.
+- `secret list` returns references and origins only. `secret delete` removes a record, not site cookies, the site session, or sensitive-output restrictions. There is no in-place editing command: capture a replacement and delete the old reference when appropriate.
 
-نافذة الالتقاط وخادمها مؤقتان؛ المهلة الافتراضية 180 ثانية. الإلغاء أو انتهاء المهلة قبل بدء الحفظ لا يحفظ إدخالًا جديدًا. **إذا بدأ الحفظ في OS keyring بالفعل، فقد تتجاوز العملية المهلة أو إغلاق النافذة؛ تنتظر الأداة نتيجته ولا تتخلى عنه في الخلفية.** لا تعدّ مهلة الواجهة أو انقطاع العميل دليلًا على عدم الحفظ، ولا تكرر الالتقاط قبل فحص النتيجة والمراجع المتاحة. تفاصيل الخزنة القديمة لا تُحذف عند إلغاء إدخال جديد.
+The capture window and server are temporary, with a default timeout of 180 seconds. Cancellation or expiry before saving begins does not create a record. **Once saving has entered the OS keyring operation, it may outlast the timeout or window closure; the tool waits for the result rather than abandoning it in the background.** A UI timeout or disconnected client is not proof that nothing was saved. Check the result and stored references before repeating capture. Canceling a new entry does not delete existing records.
 
-## تسجيل الدخول بمؤشر نجاح
+Opening `secret_box.html` directly enables a design preview with test data only; it neither saves nor encrypts entries. Use `secret capture` for a real authorized session. Reloading a capture window requires opening a new session.
 
-عندما تكون selectors الحقول والإرسال ومؤشر الحساب المسجل معروفة من الصفحة الفعلية أو من المستخدم:
+## Login with a success selector
+
+When the field, submit, and signed-in account selectors are known from the actual page or the user:
 
 ```powershell
 .\.venv\Scripts\python.exe -m agent_browser login --tab TAB_ID --email-selector 'input[name=email]' --password-selector 'input[type=password]' --submit-selector 'button[type=submit]' --success-selector '[data-testid=account-menu]' --browser brave
 ```
 
-هذه selectors توضيحية فقط. مؤشر النجاح يجب أن يدل بوضوح على حالة الحساب المسجل، لا `body` أو عنصر يظهر للزائر أيضًا. لا تخمّن مؤشرًا لتجاوز التحقق.
+These selectors are examples only. The success selector must clearly identify a signed-in account state, not `body` or an element also visible to visitors. Do not guess a selector to bypass verification.
 
-يفحص `login` المؤشر أولًا ويعيد `already_signed_in` إن كان ظاهرًا. وإلا يعيد استخدام المرجع الوحيد للأصل الحالي، أو يطلب `--ref` عند وجود أكثر من سجل، أو يفتح Secret Box عند عدم وجود سجل. يملأ البيانات داخليًا ويضغط الإرسال ثم ينتظر مؤشر النجاح حتى عشر ثوانٍ. `signed_in` يعني رصد هذا المؤشر؛ `login_not_completed` مع `needs_user` يعني أن النجاح لم يُرصد، لا تشخيص السبب. الإلغاء أو انتهاء الالتقاط يعادان كحالة غير مكتملة أيضًا. نجاح `open` أو `secret fill` ليس نجاح دخول.
+`login` checks that selector first and returns `already_signed_in` if it is visible. Otherwise it reuses the only reference for the current origin, requires `--ref` when several records exist, or opens Secret Box when none exists. It fills internally, clicks submit, and waits up to ten seconds for the success selector. `signed_in` means that selector was observed. `login_not_completed` with `needs_user` means success was not observed, not that the cause was diagnosed. Capture cancellation or expiry also returns an incomplete state. Successful `open` or `secret fill` is not successful login.
 
-MFA وpasskeys وCAPTCHA للمستخدم وحده في المتصفح المرئي. لا تطلب رموز التحقق في الشات، ولا تحل أو تتجاوز التحديات، ولا تكرر بيانات مرفوضة بلا حد. إعادة الدخول ليست مراقبًا خلفيًا للمواقع: يطلب الـAgent رحلة `login` عند الحاجة وبالتفويض المناسب.
+MFA, passkeys, and CAPTCHA are for the user to complete in the visible browser. Do not ask for verification codes in chat, solve or bypass challenges, or retry rejected credentials indefinitely. Reauthentication is not a background website monitor: the agent invokes an authorized `login` workflow when needed.
 
-## المخرجات والحدود الأمنية
+## Output and security limits
 
-نتائج التشغيل JSON، وأخطاء التشغيل إلى stderr مع رمز خروج غير صفري. افحص الحدث والحالة داخل النتيجة أيضًا: `needs_user` ليس نجاح دخول ولو انتهى أمر CLI دون خطأ تقني. المساعدة وأخطاء تحليل الوسائط تتبع واجهة argparse.
+Operation results are JSON. Operational errors go to stderr with a nonzero exit code. Also inspect the event and state inside a result: `needs_user` is not a successful login even if the CLI encounters no technical error. Help and argument parsing errors follow argparse conventions.
 
-تُنقّح المخرجات من القيم المعروفة وأنماط حساسة شائعة؛ الروابط المعادة لا تتضمن userinfo أو query أو fragment. `snapshot` عرض محدود لعناصر ظاهرة دون قيم التحرير، وليس dump كاملًا للـDOM. قبل استخدام الأسرار، تخفي لقطات الشاشة حقول الإدخال؛ هذا ليس ضمانًا لاكتشاف كل معلومة حساسة.
+Output redaction covers known values and common sensitive patterns. Returned URLs exclude userinfo, query, and fragment. `snapshot` is a bounded view of visible elements without editable values, not a full DOM dump. Before a context becomes sensitive, screenshots mask input fields; this does not guarantee detection of all sensitive information.
 
-بعد حفظ أو تعبئة بيانات دخول، تصبح `snapshot` و`screenshot` محظورتين للسياق المشترك، لا للتبويب وحده. يؤثر تحميل أسرار محفوظة أيضًا في إتاحة هذه المخرجات. تُحفظ علامة الحساسية لتستمر بعد إعادة التشغيل وحذف المرجع؛ لا تعد التشغيل أو تمسح ملفات الحماية أو تستخدم عميلًا آخر أو تصوير النظام للالتفاف عليها. استخدم مشاهدة المستخدم للمتصفح ونتائج الأفعال ومؤشر النجاح المحدد. التنقيح ليس ضمانًا لإخفاء كل سر مجهول أو معلومة يعرضها الموقع، ولا بديلًا عن عزل نظام التشغيل.
+After credentials are saved or filled, `snapshot` and `screenshot` are blocked for the entire shared context, not just one tab. Loading stored secrets also affects output availability. A persistent sensitivity marker keeps restrictions in place across restarts and reference deletion. Do not restart, delete protection files, use another client, or take system screenshots to bypass them. Use the user's view of the browser, action results, and the specified success selector. Redaction is not a guarantee against unknown secrets or sensitive site content, nor a substitute for OS isolation.
 
-## البيانات والاتصال المحلي
+## Data and local communication
 
-جذر Windows الافتراضي `%LOCALAPPDATA%\AgentBrowser`. على الأنظمة الأخرى تختار الأداة مجلد بيانات المستخدم عبر platformdirs؛ اعتمد على `paths` للمسار الفعلي. يغير `AGENT_BROWSER_HOME` الجذر. يلزم الجذر ونوع المتصفح نفسيهما لتشارك الجلسة:
+The default Windows data root is `%LOCALAPPDATA%\AgentBrowser`. On other systems, platformdirs selects a user data directory; use `paths` for the actual location. `AGENT_BROWSER_HOME` overrides the root. Clients must use the same root and browser type to share a session:
 
-- `profiles/<browser>`: بروفايل مستقل لكل اختيار، بما فيه cookies وبيانات الموقع.
-- `runtime/<browser>`: حالة الاتصال المؤقتة وأقفال إدارة التشغيل.
-- `vault/credentials.fernet`: الخزنة المشفرة المشتركة داخل جذر البيانات، لا داخل كود المشروع.
-- `artifacts` و`downloads`: الملفات الناتجة؛ قد تحتوي محتوى حساسًا.
+- `profiles/<browser>`: a separate profile for each browser choice, including cookies and site data.
+- `runtime/<browser>`: temporary connection state and lifecycle locks.
+- `vault/credentials.fernet`: the encrypted vault shared within the data root, outside project source.
+- `artifacts` and `downloads`: generated files that may contain sensitive content.
 
-**تشفير الخزنة لا يشفر بروفايل المتصفح.** ملفات cookies وبيانات الموقع قد تتيح دخولًا لحساباتك؛ تعامل مع جذر البيانات كله كبيانات حساسة. لا تضعه في Git أو الكود أو فولدر متزامن أو مشترك، ولا توجهه إلى بروفايلك الشخصي. نقل ملف الخزنة وحده ليس نسخة احتياطية قابلة للفتح: المفتاح في keyring ومرتبط بجذر التخزين، وفقده لا يبرر استبداله بمفتاح جديد على بيانات قديمة.
+**Vault encryption does not encrypt the browser profile.** Cookies and site files may grant access to accounts; treat the entire data root as sensitive. Do not put it in Git, source code, a synchronized or shared folder, or your personal browser profile. Copying the vault file alone is not a usable backup: its key lives in the keyring and is associated with the storage root. Losing that key does not justify generating a replacement over existing encrypted data.
 
-الاتصال الداخلي HTTP على `127.0.0.1` ومنفذ عشوائي مع Bearer Token خاص بالمثيل في ملف محمي للمستخدم، لا في argv أو مخرجات CLI. توجد قيود Host وOrigin والمصادقة وإصدار البروتوكول وحجم الطلب؛ لا CORS أو API عامة أو سجلات وصول HTTP. Secret Box خادم منفصل قصير العمر بقيود أصل ورمز أحادي الاستخدام وCSP ومنع التخزين المؤقت والطلبات الخارجية. localhost وحده ليس ضمان الأمان.
+Internal communication uses HTTP on `127.0.0.1` at a random port, with an instance-specific Bearer token stored in a user-protected file, not command-line arguments or CLI output. Host, Origin, authentication, protocol version, and request size are checked. There is no CORS, public API, or HTTP access logging. Secret Box has a separate short-lived server with origin restrictions, a single-use capability, CSP, disabled caching, and blocked external requests. Localhost alone is not an authentication boundary.
 
-هذه الحماية لا تعزل الأداة عن برنامج خبيث يعمل بحساب المستخدم نفسه أو مسؤول النظام. لا تحذف أقفال البروفايل ولا تقتل PID محفوظًا لمعالجة تعطل؛ افحص الجلسة الحالية. التشغيل يرفض فتح منافس لبروفايل مشغول لا يستجيب صاحبه.
+These protections do not isolate the tool from malicious software running as the same OS user or an administrator. Do not delete profile locks or kill a PID recorded in metadata to recover from a crash; inspect the current session. Startup refuses a competing owner when the profile is busy and its owner is unresponsive.
 
-## تثبيت تعليمات الـAgents
+## Install agent instructions
 
 ```powershell
-# اختر مشروعًا موجودًا تريد أن يكتشف أدواته الـSkill
+# Choose an existing project where the agent should discover the skill
 .\.venv\Scripts\python.exe -m agent_browser install-skills all --project 'C:\path\to\your-project'
 ```
 
-يمكن استبدال `all` بـ`claude` أو `codex` أو `opencode` أو `omp`. عند حذف `--project` يُستخدم فولدر العمل الحالي، لا مجلد المستخدم تلقائيًا.
+Replace `all` with `claude`, `codex`, `opencode`, or `omp` to select one target. Without `--project`, the installer uses the current working directory, not the user home directory.
 
-| الأداة | المسار داخل المشروع المختار |
+| Agent | Path within the selected project |
 | --- | --- |
 | Claude Code | `.claude/skills/agent-browser/SKILL.md` |
-| Codex وomp | `.agents/skills/agent-browser/SKILL.md`؛ ملف مشترك واحد. |
+| Codex and omp | `.agents/skills/agent-browser/SKILL.md`; one shared file. |
 | OpenCode | `.opencode/skills/agent-browser/SKILL.md` |
 
-يربط المثبّت التعليمات بمفسر Python الفعلي وبصياغة shell المناسبة، ويفحص الوجهات قبل الكتابة. يترك المحتوى المطابق كما هو، ويرفض استبدال ملف معدل أو مسار مرتبط. لا يعدّل إعدادات Agents أو يوافق على صلاحيات التنفيذ. أعد تحميل الأداة عند الحاجة؛ في omp يلزم تفعيل مزود Agents project skills، ثم `skill://agent-browser` أو `/skill:agent-browser` حيث تدعمه الواجهة. إن عُطل الاكتشاف، اطلب صراحة قراءة ملف الـSkill المثبت. نقل البيئة أو حذفها يحتاج إعادة توليد التعليمات مع الحفاظ على تعديلاتك؛ الـSkill تعليمات وليست متصفحًا أو ذاكرة مشتركة. MCP غير منفذ، ولا يلزم للتكامل الحالي.
+The installer binds instructions to the actual Python interpreter and appropriate shell syntax, and checks destinations before writing. It leaves matching content unchanged and refuses to overwrite modified files or linked paths. It does not change agent configuration or approve execution permissions. Reload the agent when needed. In omp, enable the Agents project skills provider, then use `skill://agent-browser` or `/skill:agent-browser` where supported. If discovery is disabled, explicitly request that the installed file be read. Moving or deleting the environment requires regenerating instructions while preserving user changes. A skill is instructions, not a browser or shared memory. MCP is not implemented and is not needed for this integration.
 
-## حالة التحقق
+## Verification scope
 
-اجتازت اختبارات Windows وBrave المحلية مشاركة الـDaemon، وتزامن الأوامر، والإغلاق اليدوي، واستمرار cookies وlocalStorage لموقعين بعد إعادة التشغيل، وإجراءات الصفحات والملفات. اختبر مسار متكامل Secret Box المعزولة بالإنجليزية وLTR عند عرض 480 و375 بكسل، وحفظ بيانات اصطناعية مشفرة، وتسجيل الدخول وإعادة استخدام المرجع، ورفض الموقع المختلف، وحجب المخرجات الحساسة. آخر تشغيل مركّز للخزنة والمسار المتكامل: **111 passed, 4 skipped**؛ التخطي لحالات روابط رمزية غير متاحة بصلاحيات البيئة. اختبارات الخزنة تستخدم مفتاحًا محقونًا؛ خدمة keyring الأصلية ليست مثبتة باختبار تكاملي هنا.
+Previous local Windows/Brave checks exercised daemon sharing, concurrent commands, manual closure, cookies and localStorage persistence for two sites after restart, and page and file actions. An integrated workflow exercised isolated English/LTR Secret Box at 480px and 375px widths, encrypted synthetic credential storage, login and reference reuse, refusal of a different origin, and sensitive-output blocking. An earlier targeted vault and end-to-end run reported **111 passed, 4 skipped**; the skips involved symlink privileges unavailable in that environment. Vault tests used an injected key, not native OS keyring integration.
 
-فتح ملف `secret_box.html` مباشرة يتيح معاينة الكتابة ببيانات تجريبية فقط؛ لا يحفظها ولا يشفرها. للحفظ الحقيقي استخدم `secret capture` لفتح جلسة مصرح لها. إعادة تحميل نافذة الجلسة تتطلب فتح جلسة جديدة. لا تُنسب نتائج تحقق أصلية إلى Linux أو macOS أو Firefox. لا تثبت جلسة اختبار محلية صلاحية جلسات كل المواقع أو توافق كل Agent.
+There is no clean final full-suite result for the current release. Native Linux, macOS, Firefox, and OS keyring integration remain unverified. A local test session does not establish session persistence on every website or compatibility with every agent.
 
-## فهرس الوثائق
+## Documentation
 
-- [الرؤية والمتطلبات](VISION.md)
-- [رحلات الاستخدام](USER-FLOWS.md)
-- [القرارات والمسائل المعلقة](DECISIONS.md)
+- [Vision and requirements](VISION.md)
+- [User workflows](USER-FLOWS.md)
+- [Decisions and open questions](DECISIONS.md)
+
+## License
+
+[MIT](LICENSE). Copyright (c) 2027 onar2446.

@@ -1,95 +1,95 @@
-# القرارات والمسائل المعلقة
+# Decisions and Open Questions
 
-## الاتجاه المعتمد
+## Agreed Direction
 
-- المشروع أداة محلية **CLI-first** بمتصفح مخصص للـAgents، لا توصيلًا بالبروفايل الشخصي. MCP ليس منفذًا أو مطلوبًا حاليًا؛ يمكن إضافته كـWrapper عند الحاجة.
-- يبقى الـDaemon مالك السياق بعد خروج CLI. تتشارك الأدوات التي تستخدم جذر البيانات ونوع المتصفح نفسيهما الجلسة، مع بروفايل مستقل لكل نوع. هذا ليس عزلًا بين الـAgents.
-- Secret Box منفصل عن الشات. يحفظ الإيميل وكلمة السر مشفرين لإعادة الاستخدام، ويعيد للموديل مرجعًا معتمًا فقط. المؤقت هو نافذة الالتقاط وخادمها، لا الخزنة أو السجلات القديمة.
-- تستخدم طبقة التنفيذ البيانات داخليًا في موقعها. عند انتهاء الجلسة يستطيع الـAgent طلب إعادة الدخول بالمرجع، لكن لا يوجد مراقب يعيد الدخول إلى المواقع تلقائيًا دون استدعاء.
-- MFA وpasskeys وCAPTCHA التي تتطلب المستخدم تظل له وحده. لا تجاوز للحماية، ولا جمع لرموزها في الشات أو أوامر الطرفية.
-- تعليمات التكامل تستهدف Claude Code وCodex وOpenCode وomp، دون ضمان اختبار كل إصدار أو تكوين منها.
+- The project is a local, **CLI-first** tool with a dedicated browser for agents. It does not connect to a personal browser profile. MCP is neither implemented nor currently required; a wrapper can be added if needed.
+- The daemon owns the browser context after the CLI exits. Clients using the same data root and browser type share a session, with a separate profile for each browser type. This does not provide isolation between agents.
+- Secret Box is separate from chat. It stores email addresses and passwords encrypted for reuse and returns only an opaque reference to the model. The capture window and its server are temporary; the vault and existing records are not.
+- The execution layer uses credentials internally on the relevant site. When a session expires, an agent can request another login using the reference, but no monitor automatically signs in to sites without a call.
+- MFA, passkeys, and CAPTCHAs that require user interaction remain the user's responsibility. The tool does not bypass these protections or collect their codes in chat or terminal commands.
+- Integration instructions target Claude Code, Codex, OpenCode, and omp, without claiming that every version or configuration has been tested.
 
-`Agent Browser` اسم عمل مؤقت. الفكرة مستلهمة من Meta Muse كما وصفها المستخدم، دون ادعاء معرفة بنيته الداخلية. موضع المصدر على Desktop ليس موضع البروفايل أو الخزنة.
+`Agent Browser` is a temporary working name. The idea is inspired by Meta Muse, without claiming knowledge of its internal architecture or implying affiliation. The source checkout is separate from profile and vault storage.
 
-## الاختيارات التنفيذية الحالية
+## Current Implementation Choices
 
-هذه تفاصيل التنفيذ، وليست نسبًا لمتطلبات إضافية إلى المستخدم:
+These are implementation decisions, not additional product requirements.
 
-### التشغيل والمتصفحات
+### Runtime and Browsers
 
-- Python 3.11 أو أحدث، وPatchright لمسارات Chromium-family، وaiohttp للاتصال المحلي، وfilelock لأقفال التشغيل والتخزين.
-- خيارات CLI: `chrome` الافتراضي و`brave` و`chromium` و`firefox`. Chrome وBrave يستخدمان تثبيتًا محليًا؛ Chromium يستطيع استخدام النسخة المرفقة مع Patchright بعد تثبيتها صراحة.
-- Firefox مسار **Camoufox** اختياري، بإصداري `camoufox==0.4.11` و`playwright==1.58.0` ضمن extra باسم `firefox`. لا يحوّل المسار إلى Firefox الشخصي أو مزود بديل، ويتطلب جلب Camoufox صراحة عبر `python -m camoufox fetch`. حتى override الملف التنفيذي يحتاج بيانات تثبيت Camoufox. لا تنزيل تلقائي للمتصفحات أو الإضافات الافتراضية أثناء بدء هذا المسار.
-- Daemon منفصل لكل جذر بيانات ونوع متصفح. قفل دورة حياة ينسق البدء والإيقاف بين العملاء، وقفل بروفايل يمنع مالكًا ثانيًا، وقفل إجراءات يسلسل التحكم بمهل محدودة. الرحلة المؤلفة من أوامر متعددة ليست معاملة معزولة عن بقية الـAgents.
-- المتصفح مرئي افتراضيًا. `start` و`open` يقبلان `--headed` أو `--headless` و`--executable`. لا تبديل ضمني لإعدادات مثيل قائم، ولا تحويل حي بين الوضعين.
-- معرّفات التبويبات داخل عمر المثيل فقط. `open` يستطيع بدء الخدمة؛ إجراءات الصفحات والملفات والأسرار و`login` تحتاج خدمة قائمة. `status` لا يبدأها، و`stop` لا يقتل PID مأخوذًا من ملف حالة.
-- الإغلاق المنظم يؤكد النجاح بعد إغلاق السياق وتحرير البروفايل وتنظيف حالة المثيل. لا يحوّل الجلسات المؤقتة إلى دائمة، ولا يمنع إلغاء الجلسة من الموقع.
+- Python 3.11 or later, Patchright for Chromium-family browser paths, aiohttp for local communication, and filelock for runtime and storage locks.
+- CLI browser choices are `chrome` (the default), `brave`, `chromium`, and `firefox`. Chrome and Brave use local installations; Chromium can use the version bundled with Patchright after it is explicitly installed.
+- Firefox is an optional **Camoufox** path, with `camoufox==0.4.11` and `playwright==1.58.0` in the `firefox` extra. It does not fall back to a personal Firefox installation or another provider and requires an explicit Camoufox download with `python -m camoufox fetch`. Even an executable override requires Camoufox installation data. Starting this path does not automatically download browsers or default extensions.
+- There is a separate daemon for each data root and browser type. A lifecycle lock coordinates startup and shutdown between clients, a profile lock prevents a second owner, and an action lock serializes control with bounded timeouts. A workflow spanning multiple commands is not a transaction isolated from other agents.
+- The browser is visible by default. `start` and `open` accept `--headed` or `--headless`, as well as `--executable`. They do not silently change an existing instance's settings or switch a running instance between modes.
+- Tab IDs are valid only for the lifetime of an instance. `open` can start the service; page, file, and secret actions, as well as `login`, require a running service. `status` does not start it, and `stop` does not kill a PID taken from a state file.
+- Graceful shutdown confirms success after closing the context, releasing the profile, and cleaning up instance state. It does not turn temporary sessions into permanent ones or prevent a site from revoking a session.
 
-### الأوامر وإثبات النجاح
+### Commands and Evidence of Success
 
-- إدارة الجلسة: `paths` و`start` و`status` و`stop` و`open` و`tabs`.
-- إجراءات الصفحة: `click` و`fill` و`press` و`select` و`check` و`wait` و`back` و`forward` و`reload` و`close` و`snapshot` و`screenshot`، مع `--tab` صريح.
-- الملفات: `file upload` بمسارات صريحة لملفات خارج مخزن الأداة الخاص، و`file download` إلى ملف مولد باسم غير مأخوذ من الموقع وامتداد `.bin`؛ لا تشغيل تلقائي للتنزيل.
-- `fill` للنص العام، لا بيانات الدخول أو المراجع؛ يرفض حقول الدخول المعروفة. `press` لمجموعة مفاتيح مدعومة، ولا توجد واجهة arbitrary JavaScript عامة. هذه القيود لا تعني أن كل سر مجهول يمكن اكتشافه.
-- الأسرار: `secret capture` و`secret fill` و`secret list` و`secret delete`. قائمة الأسرار تعيد مراجع وأصولًا تحت `entries` دون إيميلات أو كلمات سر. الالتقاط لا يسجل الدخول؛ التعبئة لا ترسل النموذج؛ الحذف لا يزيل cookies أو يخرج الحساب.
-- `login` يتطلب `--email-selector` و`--password-selector` و`--submit-selector` و`--success-selector`، إضافة إلى التبويب. يفحص المؤشر أولًا، ويستخدم المرجع الوحيد المطابق أو يطلب `--ref` عند التعدد أو يفتح Secret Box عند غياب سجل.
-- `already_signed_in` و`signed_in` مبنيان على ظهور مؤشر النجاح الذي اختاره المستدعي. يجب أن يكون محددًا لحالة الحساب، لا عنصرًا عامًا أو ظاهرًا لغير المسجل. بعد الإرسال ينتظر حتى عشر ثوانٍ. عدم الرصد يعيد `login_not_completed` مع `needs_user`، لا نجاحًا أو تشخيصًا مؤكدًا للسبب.
-- نتائج التشغيل JSON، وأخطاء التشغيل إلى stderr. انتهاء CLI دون خطأ تقني لا يكفي لإعلان نجاح المهمة؛ تُقرأ الحالة والحدث. المساعدة وأخطاء تحليل الوسائط تتبع argparse.
+- Session management: `paths`, `start`, `status`, `stop`, `open`, and `tabs`.
+- Page actions: `click`, `fill`, `press`, `select`, `check`, `wait`, `back`, `forward`, `reload`, `close`, `snapshot`, and `screenshot`, with an explicit `--tab`.
+- Files: `file upload` takes explicit paths to files outside the tool's private storage. `file download` saves to a generated filename that does not come from the site and uses a `.bin` extension. Downloads are not executed automatically.
+- `fill` is for general text, not credentials or references; it rejects known login fields. `press` accepts a supported set of keys, and there is no public interface for arbitrary JavaScript. These restrictions do not mean that every unknown secret can be detected.
+- Secrets: `secret capture`, `secret fill`, `secret list`, and `secret delete`. The secret list returns references and origins under `entries`, without email addresses or passwords. Capture does not sign in; filling does not submit the form; deletion does not remove cookies or sign the account out.
+- `login` requires `--email-selector`, `--password-selector`, `--submit-selector`, and `--success-selector`, in addition to the tab. It checks the success indicator first, uses the sole matching reference, asks for `--ref` if multiple records match, or opens Secret Box if no record exists.
+- `already_signed_in` and `signed_in` are based on the visibility of the success indicator chosen by the caller. This must identify the account's signed-in state, not a generic element or one visible to signed-out visitors. After submission, the tool waits up to ten seconds. If it does not observe the indicator, it returns `login_not_completed` with `needs_user`, not success or a definitive diagnosis of the cause.
+- Runtime results are JSON, and runtime errors go to stderr. A CLI exit without a technical error is not enough to declare the task successful; the status and event must be read. Help and argument-parsing errors follow argparse behavior.
 
-### الخزنة وربط المراجع
+### Vault and Reference Binding
 
-- بيانات الدخول مشفرة بـFernet داخل `vault/credentials.fernet` تحت جذر البيانات. المفتاح محفوظ في OS keyring، ضمن هوية مرتبطة بجذر التخزين. الخزنة مشتركة بين أنواع المتصفح داخل الجذر، بينما البروفايلات منفصلة.
-- backends المقبولة أصلية ومحددة: Windows Credential Manager وmacOS Keychain وLinux Secret Service. لا chainer أو backend نصي أو fallback إلى ملف أو مفتاح مولد بدل مفتاح بيانات موجودة. غياب الخدمة أو فقد المفتاح أو تعذر فك الخزنة يفشل بأمان دون استبدال البيانات القديمة.
-- تقفل الخزنة أثناء القراءة والكتابة، وتكتب التحديث مشفرًا إلى ملف مؤقت خاص ثم تستبدل الملف ذريًا. لا يضمن هذا حماية من برنامج يملك حساب المستخدم أو نظام التشغيل.
-- المرجع مرتبط بـ**exact canonical origin**: scheme وhost وport بعد التطبيع، مع إزالة المنفذ الافتراضي وتطبيع أسماء المضيف. لا wildcard أو تفويض تلقائي لنطاق فرعي أو موقع تحويل. لا تدخل بيانات الدخول في URL؛ تقبل أصول HTTPS وHTTP على loopback المحلي فقط.
-- يتحول URL الالتقاط إلى أصله؛ لا يرتبط المرجع بمسار صفحة أو query أو fragment. تتحقق التعبئة من أصل الصفحة وحقول النموذج ووجهته قبل إدخال القيم، وتستخدم عناصر مرتبطة بالوثيقة بدل إعادة استهداف صفحة تحويل مختلفة ضمنيًا.
-- التحديث الحالي يعني التقاط سجل جديد وحذف المرجع القديم عند الرغبة؛ لا أمر تعديل سجل أو تدوير مفتاح أو تصدير/استيراد معتمد. حذف السجل لا يحذف المفتاح أو بيانات جلسة المتصفح.
-- المفتاح في keyring، لا داخل ملف الخزنة. نسخ الملف وحده أو تغيير `AGENT_BROWSER_HOME` لا يضمن فتحه. لا وعد باستعادة بيانات فقد مفتاحها.
+- Credentials are encrypted with Fernet in `vault/credentials.fernet` under the data root. The key is stored in the OS keyring under an identity tied to that storage root. Browser types share the vault within a root, while their profiles remain separate.
+- Accepted backends are specific native services: Windows Credential Manager, macOS Keychain, and Linux Secret Service. There is no chainer, plaintext backend, file fallback, or newly generated key substituted for the key to existing data. A missing service, lost key, or failure to decrypt the vault fails safely without replacing existing data.
+- The vault is locked during reads and writes. Updates are written encrypted to a private temporary file, which then atomically replaces the vault file. This does not guarantee protection against software running as the user or controlling the operating system.
+- A reference is bound to an **exact canonical origin**: the normalized scheme, host, and port, with the default port removed and hostnames normalized. There are no wildcards or automatic authorization for subdomains or redirect destinations. URLs must not contain credentials; HTTPS origins and HTTP origins on local loopback are accepted, but other HTTP origins are not.
+- The capture URL is reduced to its origin; a reference is not bound to a page path, query, or fragment. Before inserting values, filling checks the origin of the page, form fields, and form destination. It uses elements bound to the document rather than silently retargeting a different page after a redirect.
+- Updating credentials currently means capturing a new record and optionally deleting the old reference. There is no supported command for editing a record, rotating a key, or exporting or importing data. Deleting a record does not delete the key or browser session data.
+- The key is in the keyring, not the vault file. Copying the file alone or changing `AGENT_BROWSER_HOME` does not guarantee that it can be opened. Recovery of data whose key has been lost is not promised.
 
-### Secret Box والواجهة
+### Secret Box and Its Interface
 
-- واجهة إنجليزية وLTR باسم Secret Box، بتصميم داكن، لا لوحة بيضاء أو زرقاء. تعرض الأصل وحقلي الإيميل وكلمة السر وزر الإظهار والحفظ والإلغاء، مع حالات الانتظار والخطأ. ليست واجهة إدارة كاملة للخزنة.
-- تفتح في سياق مؤقت غير مستمر خارج سجل تبويبات الـAgent، دون تنزيلات، مع منع الطلبات الخارجية. المستخدم هو من يدخل القيم؛ ليست صفحة يفحصها الموديل أو يملؤها آليًا.
-- خادم مؤقت على `127.0.0.1` ومنفذ عشوائي، برمز قدرة أحادي الاستخدام في fragment يُزال من العنوان داخل الواجهة؛ لا ترجع الأداة الرمز في مخرجاتها. توجد قيود Host وOrigin ونوع وحجم الجسم، وCSP ومنع التأطير والتخزين المؤقت والتسجيل، ولا CORS أو أصول خارجية.
-- الحفظ والإلغاء عمليتان نهائيتان، مع طلب التفرد ومنع الاستخدام المكرر. الإغلاق أو انتهاء المهلة قبل بدء الحفظ يعيد حالة إلغاء أو انتهاء دون إدخال جديد، ولا يمس سجلات قديمة.
-- المهلة الافتراضية 180 ثانية **ليست وعدًا بإيقاف استدعاء OS keyring بدأ بالفعل**. يجري الحفظ خارج event loop، وتنتظر الأداة نهايته حتى لو انتهت مهلة الالتقاط أو أغلقت النافذة. قد تتأخر النتيجة وتنظيف الواجهة؛ لا يجوز القول إن شيئًا لم يُحفظ لمجرد انتهاء الانتظار أو انقطاع العميل. افحص النتيجة والمراجع قبل إعادة الالتقاط.
+- Secret Box has an English, left-to-right interface with a dark design, not a white or blue panel. It shows the origin, email and password fields, a password visibility control, save and cancel buttons, and waiting and error states. It is not a complete vault-management interface.
+- It opens in a temporary, non-persistent context outside the agent's tab registry, with downloads disabled and external requests blocked. The user enters the values; this is not a page for the model to inspect or fill automatically.
+- A temporary server runs on `127.0.0.1` at a random port. A single-use capability token is passed in the URL fragment and removed from the address by the interface; the tool does not return the token in its output. Host, Origin, body type, and body size are restricted. CSP is enforced, and framing, caching, and logging are blocked. There is no CORS or use of external origins.
+- Save and cancel are terminal operations, with only one accepted request and no reuse. Closing the window or reaching the timeout before saving begins returns a cancellation or timeout state without adding a record or changing existing ones.
+- The default 180-second timeout **does not promise to stop an OS keyring call that has already started**. Saving runs outside the event loop, and the tool waits for it to finish even if capture times out or the window closes. The result and interface cleanup may be delayed. A timeout or client disconnect must not be treated as proof that nothing was saved. Check the result and references before capturing again.
 
-### المخرجات والبيانات الحساسة
+### Output and Sensitive Data
 
-- تُحمّل قيم الخزنة داخليًا قبل مخرجات الصفحة لتجهيز التنقيح، بما فيها بعد إعادة التشغيل. تعذر فتح خزنة موجودة لا يؤدي إلى مخرجات صفحة غير منقحة؛ لا يؤثر ذلك في كون `status` و`stop` أوامر إدارة منفصلة.
-- ينقح JSON القيم المعروفة وصيغًا شائعة لها وأنماط بيانات حساسة، ويحذف userinfo وquery وfragment من الروابط المعادة. لا تُعاد أخطاء backend الخام التي قد تحتوي selectors أو قيمًا. هذا تقليل تعرض، لا ضمان كشف كل سر مجهول.
-- `snapshot` عرض محدود للعناصر الظاهرة دون قيم الحقول، وليس DOM كاملًا. قبل الحساسية تخفي `screenshot` حقول الإدخال؛ لا تكفي هذه الأقنعة وحدها لمنع كل معلومات الحساب المحتملة.
-- بعد حفظ أو تعبئة بيانات الدخول، تُحظر `snapshot` و`screenshot` على السياق المشترك كله. تحميل أسرار محفوظة يؤثر أيضًا في تفعيل الحماية. علامة الحساسية باقية بعد إعادة التشغيل وحذف المرجع لأن الجلسات قد تظل صالحة. لا يوجد مسار موثق لتجاوزها؛ إعادة التشغيل أو عميل آخر أو تصوير النظام ليست حلولًا مقبولة.
-- تشفير الخزنة لا يشفر البروفايل. cookies وlocalStorage وملفات الحساب والتنزيلات واللقطات قد تكون حساسة. لا توضع في Git أو الكود أو مجلد متزامن أو مشترك، ولا تستخدم الأداة بروفايلًا شخصيًا.
+- Vault values are loaded internally before page output to prepare redaction, including after a restart. Failure to open an existing vault does not cause unredacted page output; `status` and `stop` remain separate management commands.
+- JSON output redacts known values, common variants of them, and sensitive-data patterns. Returned URLs have userinfo, query strings, and fragments removed. Raw backend errors that may contain selectors or values are not returned. This reduces exposure; it does not guarantee detection of every unknown secret.
+- `snapshot` is a limited view of visible elements without field values, not a complete DOM. Before the context is marked sensitive, `screenshot` masks input fields; these masks alone cannot prevent exposure of all possible account information.
+- After credentials are saved or filled, `snapshot` and `screenshot` are blocked across the entire shared context. Loading stored secrets also affects activation of this protection. The sensitivity marker persists after a restart and after reference deletion because sessions may remain valid. There is no documented bypass; restarting, using another client, or taking a system-level screenshot are not acceptable workarounds.
+- Vault encryption does not encrypt the profile. Cookies, localStorage, account files, downloads, and captures may be sensitive. They must not be placed in Git, source code, or a synced or shared folder. The tool does not use a personal browser profile.
 
-### الاتصال والتثبيت والتكامل
+### Communication, Installation, and Integration
 
-- الاتصال الداخلي HTTP loopback على منفذ عشوائي مع Bearer Token خاص بالمثيل، في ملف runtime محمي، لا في argv أو النتائج. يوجد تحقق Host وOrigin والمصادقة وإصدار البروتوكول ومعرّف المثيل وحدود JSON. لا سجلات وصول HTTP أو شبكة عامة؛ localhost وحده ليس المصادقة.
-- جذر Windows الافتراضي `%LOCALAPPDATA%\AgentBrowser`؛ تختار platformdirs مجلد المستخدم في الأنظمة الأخرى. `paths` هو مرجع المسار الفعلي، و`AGENT_BROWSER_HOME` يغير الجذر. البروفايلات في `profiles/<browser>`، وruntime في `runtime/<browser>`، والملفات الناتجة في `artifacts` و`downloads`.
-- `install.ps1` و`install.sh` يعملان من مصدر محلي موثوق، ويقيدان التثبيت ببيئة `.venv` المحلية. قد تنزل اعتماديات pip؛ لا يجلبان مصدر المشروع من الخارج، ولا متصفحات، ولا يثبتان Skills ضمنيًا.
-- `install-skills TARGET --project PATH` يكتب تعليمات المشروع فقط. الأهداف `claude` و`codex` و`opencode` و`omp` و`all`؛ الافتراضي فولدر العمل الحالي إن غاب `--project`.
-- Claude Code: `.claude/skills/agent-browser/SKILL.md`؛ Codex وomp: ملف واحد في `.agents/skills/agent-browser/SKILL.md`؛ OpenCode: `.opencode/skills/agent-browser/SKILL.md`.
-- تعكس التعليمات مفسر Python الفعلي وصياغة PowerShell أو POSIX المناسبة. يفحص المثبّت الوجهات، ويترك المتطابق، ويرفض المحتوى المختلف أو المسارات المرتبطة دون استبدال تعديلات المستخدم. لا تعديل لإعدادات Agents أو موافقة تلقائية على الصلاحيات.
-- يلزم إعادة تحميل Agent عند الحاجة وتفعيل اكتشاف Skills. في omp يلزم مزود Agents project skills؛ يمكن استخدام `skill://agent-browser` أو `/skill:agent-browser` حيث تدعمه الواجهة، أو قراءة الملف صراحة عند تعطيل الاكتشاف. لا MCP في هذا المسار.
+- Internal communication uses HTTP loopback on a random port with an instance-specific Bearer Token stored in a protected runtime file, not in argv or results. Host, Origin, authentication, protocol version, instance ID, and JSON limits are checked. There are no HTTP access logs or public-network exposure; localhost alone is not authentication.
+- The default Windows root is `%LOCALAPPDATA%\AgentBrowser`; platformdirs selects the user directory on other systems. `paths` is the source of truth for actual paths, and `AGENT_BROWSER_HOME` changes the root. Profiles are in `profiles/<browser>`, runtime files in `runtime/<browser>`, and output files in `artifacts` and `downloads`.
+- `install.ps1` and `install.sh` run from trusted local source and restrict installation to the local `.venv`. They may download pip dependencies; they do not fetch the project's source, download browsers, or implicitly install skills.
+- `install-skills TARGET --project PATH` writes project instructions only. Targets are `claude`, `codex`, `opencode`, `omp`, and `all`; the current working directory is used if `--project` is omitted.
+- Claude Code: `.claude/skills/agent-browser/SKILL.md`; Codex and omp: a single file at `.agents/skills/agent-browser/SKILL.md`; OpenCode: `.opencode/skills/agent-browser/SKILL.md`.
+- Instructions reflect the actual Python interpreter and the appropriate PowerShell or POSIX syntax. The installer checks destinations, leaves matching content unchanged, and rejects different content or linked paths without overwriting user changes. It does not change agent settings or automatically approve permissions.
+- Reload the agent if needed and enable skill discovery. In omp, the Agents project skills provider is required. Use `skill://agent-browser` or `/skill:agent-browser` where the interface supports them, or read the file explicitly if discovery is disabled. This path does not use MCP.
 
-## مسائل باقية وحدود النطاق
+## Open Questions and Scope Limits
 
-- اجتازت الرحلات المحلية اختبارات Windows وBrave الموضحة في README. التحقق التكاملي من خدمة keyring الأصلية ما زال معلقًا. يلزم تحقق منفصل من المتصفحات الأخرى ومن تشغيل Linux وmacOS أصليًا، بما فيه keyring وقيود البيئة؛ لا يُنسب نجاح غير مرصود.
-- تختلف selectors ومؤشرات الدخول والرحلات متعددة الصفحات بين المواقع. الواجهة الحالية تتطلب تحديدها صراحة، وليست كاشف دخول عالميًا أو نظام تشخيص MFA آليًا.
-- لا توجد واجهة عامة لاستيراد/تصدير الخزنة أو تدوير مفتاحها أو نقلها بين الأجهزة، ولا تشفير شامل لبروفايل المتصفح. إضافة هذه القدرات تحتاج تصميمًا مستقلًا، ولا تعالج فقد المفتاح بتخزين أضعف.
-- لا توجد صلاحيات منفصلة أو عزل مهام بين الـAgents أو التبويبات داخل السياق المشترك. إن احتيج إلى ذلك يلزم قرار وتصميم مستقلان، لا افتراض أن تسلسل الأفعال يكفي.
-- يبقى اختبار اكتشاف Skills وتشغيل الأوامر في كل Agent وإصدار وتكوين صلاحيات أمرًا منفصلًا عن إنشاء الملفات بنجاح.
-- MCP Wrapper محتمل لاحقًا إذا ظهرت حاجة فعلية؛ ليس وعدًا بوجود خادم أو طلبًا لتغيير واجهة التنفيذ الحالية.
+- Local workflows passed the Windows and Brave tests described in the README. Integration verification with the native keyring service is still pending. Other browsers and native Linux and macOS operation need separate verification, including keyring behavior and environment restrictions. Unobserved success must not be claimed.
+- Selectors, login indicators, and multi-page workflows vary between sites. The current interface requires them to be specified explicitly; it is not a universal login detector or an automated MFA diagnostic system.
+- There is no public interface for vault import or export, key rotation, or migration between devices, and no encryption of the entire browser profile. These capabilities need a separate design; weaker storage is not a remedy for a lost key.
+- There are no separate permissions or task isolation between agents or tabs in the shared context. If needed, these require a separate decision and design; serializing actions must not be assumed sufficient.
+- Testing skill discovery and command execution in each agent, version, and permissions configuration remains separate from successfully creating the files.
+- An MCP wrapper may be considered if a concrete need arises. This is not a promise that a server exists or a requirement to change the current execution interface.
 
-## ضمانات لا ينبغي ادعاؤها
+## Guarantees Not to Claim
 
-- جلسات أو cookies لا تنتهي، أو دوام كل session cookie بعد الإغلاق، أو استرجاع حالة ذاكرة الصفحة والتبويبات كما كانت.
-- نجاح دخول من مجرد فتح الصفحة أو تعبئتها أو الضغط على زر، أو من مؤشر نجاح عام لا يخص الحساب.
-- تجاوز MFA أو passkeys أو CAPTCHA، أو معرفة سبب فشل الدخول من `needs_user` وحدها.
-- توافق اختُبر مع كل المتصفحات أو الأنظمة أو أدوات Agents؛ مسار Firefox موجود لكن التحقق الأصلي عليه غير مثبت هنا.
-- أن الخزنة المشفرة تشفر cookies والبروفايل، أو أن loopback والصلاحيات يعزلان الأداة عن برنامج خبيث بصلاحيات المستخدم أو مسؤول النظام.
-- أن إخفاء حقل كلمة السر وحده أو التنقيح وحده يمنع كل تسرب ممكن، أو أن إعادة التشغيل تمنح إذنًا لتجاوز حجب اللقطات.
-- أن انقضاء مهلة Secret Box أو إغلاق النافذة يلغي حتمًا حفظًا بدأ بالفعل داخل OS keyring.
-- أن حفظ البروفايل أو تثبيت Skill ينشئ ذاكرة موحدة بين المحادثات أو يمنح صلاحيات تنفيذ إضافية.
+- Sessions or cookies that never expire, persistence of every session cookie after shutdown, or restoration of in-memory page and tab state exactly as it was.
+- Successful login merely because a page was opened, filled, or submitted, or because a generic success indicator unrelated to the account was visible.
+- Bypassing MFA, passkeys, or CAPTCHAs, or identifying the cause of login failure from `needs_user` alone.
+- Tested compatibility with every browser, operating system, or agent tool. The Firefox path exists, but native verification of it is not established here.
+- That vault encryption also encrypts cookies and the profile, or that loopback and file permissions isolate the tool from malicious software running as the user or a system administrator.
+- That masking the password field alone or redaction alone prevents every possible leak, or that restarting grants permission to bypass capture blocking.
+- That a Secret Box timeout or window closure necessarily cancels a save already started in the OS keyring.
+- That persisting a profile or installing a skill creates unified memory across conversations or grants additional execution permissions.
 
-راجع [تعريف المشروع](README.md) و[الرؤية والمتطلبات](VISION.md) و[رحلات الاستخدام](USER-FLOWS.md).
+See the [project overview](README.md), [vision and requirements](VISION.md), and [user workflows](USER-FLOWS.md).
