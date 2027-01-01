@@ -14,12 +14,14 @@ import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
+from unittest.mock import AsyncMock, Mock
 
+from patchright.async_api import Error
 import pytest
 
 from agent_browser.browser import browser_session
 from agent_browser.config import BrowserError, BrowserPaths, browser_executable
-from agent_browser.daemon import DaemonService
+from agent_browser.daemon import DaemonService, RpcError
 from agent_browser.runtime import RuntimeState, load_state, state_path, write_state
 
 
@@ -128,6 +130,138 @@ def shared_daemon(tmp_path_factory):
         assert stopped.returncode == 0, stopped.stderr
 
 
+@pytest.fixture
+def title_service(tmp_path):
+    page = Mock(
+        url="https://example.invalid/document?private=value#fragment",
+        is_closed=Mock(return_value=False), goto=AsyncMock(), title=AsyncMock(), close=AsyncMock(),
+    )
+    context = Mock(pages=[page])
+    paths = BrowserPaths(tmp_path / "agent-data", "brave")
+    state = RuntimeState(
+        instance_id=uuid4().hex, pid=os.getpid(), port=1, token="a" * 43,
+        browser="brave", headless=True, executable="unused-browser", started_at=time.time(),
+    )
+    service = DaemonService(paths, state, context, AsyncMock())
+    service._secrets_loaded = True
+    return service, page
+
+
+@pytest.mark.parametrize("operation", ["open", "tabs"])
+@pytest.mark.parametrize(("title", "expected"), [
+    ("Public browser title", "Public browser title"),
+    ("عنوان الصفحة — 日本語 🦊", "عنوان الصفحة — 日本語 🦊"),
+    ("", ""),
+    ("x" * 512, "x" * 512),
+    ("x" * 600, "x" * 512),
+    ("x" * 511 + "🦊尾", "x" * 511 + "🦊"),
+    ("Private SYNTHETIC_TITLE_SECRET", "Private [REDACTED]"),
+    ("Contact person@example.invalid", "Contact [REDACTED]"),
+    ("x" * 505 + "SYNTHETIC_TITLE_SECRET", ("x" * 505 + "[REDACTED]")[:512]),
+])
+def test_open_and_tabs_return_bounded_redacted_document_titles(title_service, operation, title, expected):
+    service, page = title_service
+    page.title.return_value = title
+    service.redactor.add("SYNTHETIC_TITLE_SECRET")
+    tab_id = next(iter(service._pages))
+    params = {"url": page.url, "tab": tab_id} if operation == "open" else {}
+    result = asyncio.run(service.dispatch(operation, params))
+    entry = result if operation == "open" else result["tabs"][0]
+    assert entry["title"] == expected
+    assert entry["url"] == "https://example.invalid/document"
+    page.title.assert_awaited_once_with()
+
+
+@pytest.mark.parametrize("operation", ["open", "tabs"])
+def test_sensitive_open_and_tabs_do_not_read_document_titles(title_service, operation):
+    service, page = title_service
+    service._sensitive = True
+    page.title.side_effect = AssertionError("Sensitive document title must not be read")
+    params = {"url": page.url, "tab": next(iter(service._pages))} if operation == "open" else {}
+    result = asyncio.run(service.dispatch(operation, params))
+    entry = result if operation == "open" else result["tabs"][0]
+    assert entry["title"] == "[redacted]"
+    page.title.assert_not_called()
+
+
+@pytest.mark.parametrize("operation", ["open", "tabs"])
+def test_titles_are_hidden_if_context_becomes_sensitive_during_read(title_service, operation):
+    service, page = title_service
+
+    async def sensitive_title():
+        service._sensitive = True
+        return "SYNTHETIC_PRIVATE_TITLE"
+
+    page.title.side_effect = sensitive_title
+    params = {"url": page.url, "tab": next(iter(service._pages))} if operation == "open" else {}
+    result = asyncio.run(service.dispatch(operation, params))
+    entry = result if operation == "open" else result["tabs"][0]
+    assert entry["title"] == "[redacted]"
+
+
+def test_tabs_hide_earlier_titles_if_context_becomes_sensitive_during_later_read(title_service):
+    service, first = title_service
+    first.title.return_value = "Earlier private title"
+    second = Mock(url="about:blank", is_closed=Mock(return_value=False), title=AsyncMock())
+    service._register_page(second)
+
+    async def sensitive_title():
+        service._sensitive = True
+        return "Later private title"
+
+    second.title.side_effect = sensitive_title
+    result = asyncio.run(service.dispatch("tabs", {}))
+    assert [tab["title"] for tab in result["tabs"]] == ["[redacted]", "[redacted]"]
+
+
+@pytest.mark.parametrize("operation", ["open", "tabs"])
+@pytest.mark.parametrize("exception", [Error("SYNTHETIC_PRIVATE_TITLE_FAILURE"), TimeoutError()])
+def test_title_read_failure_uses_existing_safe_errors(title_service, operation, exception):
+    service, page = title_service
+    page.title.side_effect = exception
+    params = {"url": page.url, "tab": next(iter(service._pages))} if operation == "open" else {}
+    error_type = RpcError if operation == "open" else BrowserError
+    with pytest.raises(error_type) as caught:
+        asyncio.run(service.dispatch(operation, params))
+    assert "SYNTHETIC_PRIVATE_TITLE_FAILURE" not in str(caught.value)
+    if operation == "open":
+        assert caught.value.code == "navigation_failed"
+    else:
+        assert "Refresh tabs and retry" in str(caught.value)
+
+
+def test_new_tab_is_closed_when_document_title_read_fails(title_service):
+    service, page = title_service
+    service._pages.clear()
+    service._page_ids.clear()
+    service.context.new_page = AsyncMock(return_value=page)
+    page.title.side_effect = Error("SYNTHETIC_PRIVATE_TITLE_FAILURE")
+    with pytest.raises(RpcError) as caught:
+        asyncio.run(service.dispatch("open", {"url": page.url}))
+    assert caught.value.code == "navigation_failed"
+    page.close.assert_awaited_once_with()
+
+
+def test_tabs_title_reads_tolerate_registry_changes_during_await(title_service):
+    service, first = title_service
+    second = Mock(url="about:blank", is_closed=Mock(return_value=False), title=AsyncMock(return_value="Second"))
+    third = Mock(url="about:blank", is_closed=Mock(return_value=False), title=AsyncMock(return_value="Third"))
+    second_id = service._register_page(second)
+    first_id = next(iter(service._pages))
+
+    async def change_registry():
+        service._pages.pop(first_id)
+        service._register_page(third)
+        return "First"
+
+    first.title.side_effect = change_registry
+    result = asyncio.run(service.dispatch("tabs", {}))
+    assert [(tab["id"], tab["title"]) for tab in result["tabs"]] == [
+        (first_id, "First"), (second_id, "Second"),
+    ]
+    third.title.assert_not_called()
+
+
 @pytest.mark.browser
 def test_detached_clients_share_one_instance_and_navigate_stable_tabs(shared_daemon):
     home, starts = shared_daemon
@@ -140,11 +274,13 @@ def test_detached_clients_share_one_instance_and_navigate_stable_tabs(shared_dae
         with ThreadPoolExecutor(max_workers=2) as pool:
             opened = list(pool.map(lambda url: result_of(cli(home, "open", url)), urls))
         assert {item["instance_id"] for item in opened} == {instance}
+        assert {item["title"] for item in opened} == {"Local daemon session test"}
         assert len({item["tab_id"] for item in opened}) == 2
         tabs = result_of(cli(home, "tabs"))
         by_id = {tab["id"]: tab["url"] for tab in tabs["tabs"]}
         for item, url in zip(opened, urls):
             assert by_id[item["tab_id"]] == url
+            assert next(tab for tab in tabs["tabs"] if tab["id"] == item["tab_id"])["title"] == item["title"]
         navigated = result_of(cli(
             home, "open", f"http://127.0.0.1:{port}/changed?token=not-for-output#private",
             "--tab", opened[0]["tab_id"],

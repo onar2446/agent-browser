@@ -58,6 +58,8 @@ def test_install_skills_emits_project_routing_without_starting_browser_or_daemon
     home = tmp_path / "agent-data"
     monkeypatch.setenv("AGENT_BROWSER_HOME", str(home))
 
+    monkeypatch.setenv("AGENT_BROWSER_BROWSER", "invalid-browser")
+
     def unexpected_runtime(*args, **kwargs):
         pytest.fail("Installing instructions must not load a browser profile or contact/start a daemon.")
 
@@ -122,3 +124,127 @@ def test_missing_executable_is_actionable_without_traceback(tmp_path, monkeypatc
     error = json.loads(capsys.readouterr().err)
     assert error["error"] == "The supplied browser executable does not exist."
     assert not (tmp_path / "agent-data").exists()
+
+
+_BROWSER_COMMANDS = [
+    ["paths"], ["start"], ["status"], ["stop"], ["open"], ["tabs"],
+    ["click", "--tab", "tab_1", "button"],
+    ["fill", "--tab", "tab_1", "input", "text"],
+    ["press", "--tab", "tab_1", "input", "Enter"],
+    ["select", "--tab", "tab_1", "select", "value"],
+    ["check", "--tab", "tab_1", "input"],
+    ["wait", "--tab", "tab_1", "body"],
+    ["back", "--tab", "tab_1"], ["forward", "--tab", "tab_1"],
+    ["reload", "--tab", "tab_1"], ["close", "--tab", "tab_1"],
+    ["snapshot", "--tab", "tab_1"], ["screenshot", "--tab", "tab_1"],
+    ["file", "upload", "--tab", "tab_1", "input", "example.txt"],
+    ["file", "download", "--tab", "tab_1", "a"],
+    ["secret", "capture", "https://example.com"],
+    ["secret", "fill", "--tab", "tab_1", "secret_1",
+     "--email-selector", "#email", "--password-selector", "#password"],
+    ["secret", "list"], ["secret", "delete", "secret_1"],
+    ["login", "--tab", "tab_1", "--email-selector", "#email",
+     "--password-selector", "#password", "--submit-selector", "button",
+     "--success-selector", "#account"],
+]
+
+
+@pytest.mark.parametrize("argv", _BROWSER_COMMANDS)
+@pytest.mark.parametrize("explicit", [False, True], ids=["environment", "explicit-override"])
+def test_browser_selection_for_every_command(argv, explicit, tmp_path, monkeypatch, capsys):
+    home = tmp_path / "agent-data"
+    monkeypatch.setenv("AGENT_BROWSER_HOME", str(home))
+    monkeypatch.setenv("AGENT_BROWSER_BROWSER", "invalid-browser" if explicit else "firefox")
+    calls = []
+
+    def browser_result(paths, *args, **kwargs):
+        calls.append(paths.browser)
+        return {"browser": paths.browser}
+
+    for name in ("start", "status", "stop", "request"):
+        monkeypatch.setattr(cli.client, name, browser_result)
+    arguments = [*argv, "--browser", "brave"] if explicit else argv
+    assert main(arguments) == 0
+    captured = capsys.readouterr()
+    expected = "brave" if explicit else "firefox"
+    assert json.loads(captured.out)["browser"] == expected
+    assert captured.err == ""
+    assert calls == ([] if argv[0] == "paths" else [expected] * (2 if argv[0] == "open" else 1))
+    assert not home.exists()
+
+
+@pytest.mark.parametrize("browser", [None, "", "chrome", "brave", "chromium", "firefox"])
+def test_browser_environment_defaults(browser, tmp_path, monkeypatch, capsys):
+    home = tmp_path / "agent-data"
+    monkeypatch.setenv("AGENT_BROWSER_HOME", str(home))
+    if browser is None:
+        monkeypatch.delenv("AGENT_BROWSER_BROWSER", raising=False)
+    else:
+        monkeypatch.setenv("AGENT_BROWSER_BROWSER", browser)
+    assert main(["paths"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    expected = browser or "chrome"
+    assert result["browser"] == expected
+    assert Path(result["profile"]) == home / "profiles" / expected
+    assert not home.exists()
+
+
+@pytest.mark.parametrize("argv", _BROWSER_COMMANDS)
+def test_invalid_browser_environment_is_safe_and_has_no_side_effects(argv, tmp_path, monkeypatch, capsys):
+    home = tmp_path / "agent-data"
+    monkeypatch.setenv("AGENT_BROWSER_HOME", str(home))
+    monkeypatch.setenv("AGENT_BROWSER_BROWSER", "../../private-token\n\x1b[31m")
+
+    def unexpected_runtime(*args, **kwargs):
+        pytest.fail("An invalid browser must not contact or start a daemon.")
+
+    for name in ("start", "status", "stop", "request"):
+        monkeypatch.setattr(cli.client, name, unexpected_runtime)
+    monkeypatch.setattr(cli, "runtime_dir", unexpected_runtime)
+    assert main(argv) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert json.loads(captured.err) == {"error": "Choose chrome, brave, chromium, or firefox."}
+    assert not home.exists()
+
+
+@pytest.mark.parametrize("argv", [[], ["open"], ["file", "upload"], ["secret", "capture"], ["login"]])
+def test_help_ignores_invalid_browser_environment(argv, tmp_path, monkeypatch, capsys):
+    home = tmp_path / "agent-data"
+    monkeypatch.setenv("AGENT_BROWSER_HOME", str(home))
+    monkeypatch.setenv("AGENT_BROWSER_BROWSER", "private-invalid-browser")
+
+    def unexpected_runtime(*args, **kwargs):
+        pytest.fail("Help must not load a browser profile or contact/start a daemon.")
+
+    monkeypatch.setattr(BrowserPaths, "load", unexpected_runtime)
+    for name in ("start", "status", "stop", "request"):
+        monkeypatch.setattr(cli.client, name, unexpected_runtime)
+    with pytest.raises(SystemExit) as exit_info:
+        main([*argv, "--help"])
+    assert exit_info.value.code == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert "private-invalid-browser" not in captured.out
+    if argv:
+        assert "AGENT_BROWSER_BROWSER" in captured.out
+    assert not home.exists()
+
+
+def test_browser_environment_is_reread_for_each_main_call(tmp_path, monkeypatch, capsys):
+    home = tmp_path / "agent-data"
+    monkeypatch.setenv("AGENT_BROWSER_HOME", str(home))
+    for browser in ("brave", "firefox", "invalid-browser", "", None):
+        if browser is None:
+            monkeypatch.delenv("AGENT_BROWSER_BROWSER", raising=False)
+        else:
+            monkeypatch.setenv("AGENT_BROWSER_BROWSER", browser)
+        assert main(["paths"]) == (1 if browser == "invalid-browser" else 0)
+        captured = capsys.readouterr()
+        if browser == "invalid-browser":
+            assert captured.out == ""
+            assert json.loads(captured.err) == {"error": "Choose chrome, brave, chromium, or firefox."}
+        else:
+            assert json.loads(captured.out)["browser"] == (browser or "chrome")
+            assert captured.err == ""
+    assert not home.exists()

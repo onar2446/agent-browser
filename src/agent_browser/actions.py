@@ -194,6 +194,15 @@ class BrowserActions:
                 "Snapshots and screenshots are disabled after secret capture or fill. Use the browser UI."
             )
 
+    async def title(self, page) -> str:
+        """Redact the full document title before bounding it, without reading sensitive pages."""
+        if self._sensitive():
+            return "[redacted]"
+        title = await page.title()
+        if self._sensitive():
+            return "[redacted]"
+        return self._redact(title)[:512]
+
     async def execute(self, operation: str, params: dict, page) -> dict:
         """Execute against the parent's locked, already-authorized page; never echo inputs."""
         timeout = self._validate(operation, params)
@@ -204,6 +213,7 @@ class BrowserActions:
                 if operation == "snapshot":
                     self._require_public_view()
                     result = await page.evaluate(_SNAPSHOT)
+                    result["title"] = await self.title(page)
                 elif operation == "screenshot":
                     self._require_public_view()
                     artifact = self._artifact("artifacts", ".png")

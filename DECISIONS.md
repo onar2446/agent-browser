@@ -18,7 +18,7 @@ These are implementation decisions, not additional product requirements.
 ### Runtime and Browsers
 
 - Python 3.11 or later, Patchright for Chromium-family browser paths, aiohttp for local communication, and filelock for runtime and storage locks.
-- CLI browser choices are `chrome` (the default), `brave`, `chromium`, and `firefox`. Chrome and Brave use local installations; Chromium can use the version bundled with Patchright after it is explicitly installed.
+- CLI browser choices are `chrome`, `brave`, `chromium`, and `firefox`. Selection priority is explicit `--browser`, then `AGENT_BROWSER_BROWSER`, then `chrome` if the variable is unset or empty. An invalid environment default fails before storage or browser startup unless a valid flag overrides it. Help and skill installation remain available. Browser startup failure does not select another browser automatically. Chrome and Brave use local installations; Chromium can use the version bundled with Patchright after it is explicitly installed.
 - Firefox is an optional **Camoufox** path, with `camoufox==0.4.11` and `playwright==1.58.0` in the `firefox` extra. It does not fall back to a personal Firefox installation or another provider and requires an explicit Camoufox download with `python -m camoufox fetch`. Even an executable override requires Camoufox installation data. Starting this path does not automatically download browsers or default extensions.
 - There is a separate daemon for each data root and browser type. A lifecycle lock coordinates startup and shutdown between clients, a profile lock prevents a second owner, and an action lock serializes control with bounded timeouts. A workflow spanning multiple commands is not a transaction isolated from other agents.
 - The browser is visible by default. `start` and `open` accept `--headed` or `--headless`, as well as `--executable`. They do not silently change an existing instance's settings or switch a running instance between modes.
@@ -28,6 +28,7 @@ These are implementation decisions, not additional product requirements.
 ### Commands and Evidence of Success
 
 - Session management: `paths`, `start`, `status`, `stop`, `open`, and `tabs`.
+- `open`, each `tabs` entry, and `snapshot` expose the observed document `title`, limited to 512 characters and redacted through the normal output boundary. Empty titles remain empty. Sensitive contexts return `"[redacted]"` for titles in `open` and `tabs` without reading them; snapshots remain blocked. Titles are untrusted page data, not proof of authentication.
 - Page actions: `click`, `fill`, `press`, `select`, `check`, `wait`, `back`, `forward`, `reload`, `close`, `snapshot`, and `screenshot`, with an explicit `--tab`.
 - Files: `file upload` takes explicit paths to files outside the tool's private storage. `file download` saves to a generated filename that does not come from the site and uses a `.bin` extension. Downloads are not executed automatically.
 - `fill` is for general text, not credentials or references; it rejects known login fields. `press` accepts a supported set of keys, and there is no public interface for arbitrary JavaScript. These restrictions do not mean that every unknown secret can be detected.

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -26,7 +27,10 @@ def _emit(**result) -> None:
 
 
 def _browser(command, *, tab=False):
-    command.add_argument("--browser", choices=("chrome", "brave", "chromium", "firefox"), default="chrome")
+    command.add_argument(
+        "--browser", choices=("chrome", "brave", "chromium", "firefox"),
+        help="Browser to use; overrides AGENT_BROWSER_BROWSER (default: chrome).",
+    )
     if tab:
         command.add_argument("--tab", required=True, help="Tab ID from open or tabs.")
 
@@ -117,6 +121,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "install-skills":
             _emit(**install_skill(args.agent, project=args.project))
             return 0
+        args.browser = args.browser or os.environ.get("AGENT_BROWSER_BROWSER") or "chrome"
         paths = BrowserPaths.load(args.browser)
         if args.command == "paths":
             result = {"browser": args.browser, "home": str(paths.home),

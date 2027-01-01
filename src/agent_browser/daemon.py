@@ -261,14 +261,7 @@ class DaemonService:
             }
         await self._load_redaction()
         if operation == "tabs":
-            result = {
-                "browser": self.paths.browser,
-                "instance_id": self.state.instance_id,
-                "tabs": [
-                    {"id": tab_id, "url": public_url(page.url)}
-                    for tab_id, page in self._pages.items()
-                ],
-            }
+            result = await self._tabs()
         elif operation == "open":
             result = await self._open(params)
         elif operation == "secret.capture":
@@ -285,6 +278,27 @@ class DaemonService:
         else:
             raise RpcError(400, "unknown_operation", "The RPC operation is not supported.")
         return self.redactor.redact(result)
+
+    async def _tabs(self) -> dict:
+        # Browser events can mutate the registry while a title read awaits the driver.
+        pages = tuple(self._pages.items())
+        try:
+            async with asyncio.timeout(QUEUE_TIMEOUT):
+                tabs = [
+                    {"id": tab_id, "url": public_url(page.url),
+                     "title": await self.actions.title(page)}
+                    for tab_id, page in pages
+                ]
+        except (*browser_errors(), TimeoutError):
+            raise BrowserError("The browser action failed or timed out. Refresh tabs and retry.") from None
+        if self._sensitive:
+            for tab in tabs:
+                tab["title"] = "[redacted]"
+        return {
+            "browser": self.paths.browser,
+            "instance_id": self.state.instance_id,
+            "tabs": tabs,
+        }
 
     async def _load_redaction(self) -> None:
         if self._secrets_loaded:
@@ -434,6 +448,7 @@ class DaemonService:
                     await page.goto(
                         params["url"], wait_until="domcontentloaded", timeout=NAVIGATION_TIMEOUT * 1000
                     )
+                    title = await self.actions.title(page)
                 self._require_running()
                 result = {
                     "event": "opened",
@@ -441,6 +456,7 @@ class DaemonService:
                     "profile": str(self.paths.profile),
                     "tab_id": tab_id,
                     "url": public_url(page.url),
+                    "title": title,
                     "instance_id": self.state.instance_id,
                 }
                 opened = True

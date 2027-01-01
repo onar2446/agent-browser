@@ -113,6 +113,7 @@ def test_real_secret_box_login_reuse_and_fail_closed_outputs(tmp_path, monkeypat
             opened = await service.dispatch("open", {"url": origin + "/login"})
             tab = opened["tab_id"]
             before = await service.dispatch("snapshot", {"tab": tab})
+            assert opened["title"] == before["title"] == "Local login test"
             assert any(element["tag"] == "input" for element in before["elements"])
             with pytest.raises(BrowserError, match="Credential fields"):
                 await service.dispatch("fill", {"tab": tab, "selector": "#mail", "text": EMAIL})
@@ -150,6 +151,7 @@ def test_real_secret_box_login_reuse_and_fail_closed_outputs(tmp_path, monkeypat
             saved = await asyncio.wait_for(capture, timeout=10)
             assert saved["state"] == "saved" and saved["ref"].startswith("secret_")
             assert private_page.is_closed()
+            assert all(entry["title"] == "[redacted]" for entry in (await service.dispatch("tabs", {}))["tabs"])
             encrypted = (paths.home / "vault" / "credentials.fernet").read_bytes()
             assert EMAIL.encode() not in encrypted and PASSWORD.encode() not in encrypted
             stored = Vault(paths, key_provider=lambda: encryption_key)
@@ -167,7 +169,8 @@ def test_real_secret_box_login_reuse_and_fail_closed_outputs(tmp_path, monkeypat
             assert reused["event"] == "already_signed_in"
             # Expire the site session; reuse the vault reference without opening another box.
             await context.clear_cookies()
-            await service.dispatch("open", {"url": origin + "/login", "tab": tab})
+            reopened = await service.dispatch("open", {"url": origin + "/login", "tab": tab})
+            assert reopened["title"] == "[redacted]"
             automatic = await service.dispatch("login", {key: value for key, value in login.items() if key != "ref"})
             assert automatic["event"] == "signed_in"
             assert private_pages.empty()

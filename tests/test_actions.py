@@ -6,12 +6,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import threading
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
 from agent_browser.actions import BrowserActions
 from agent_browser.browser import browser_session
 from agent_browser.config import BrowserError, BrowserPaths, browser_executable
+from agent_browser.redaction import Redactor
 
 
 _HTML = b"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Local action test</title>
@@ -125,9 +127,46 @@ def test_rejects_unsafe_or_unbounded_parameters_before_browser_access(tmp_path, 
 
 @pytest.mark.parametrize("operation", ["snapshot", "screenshot"])
 def test_sensitive_context_requires_human_browser_ui(tmp_path, operation):
+    page = Mock(title=AsyncMock(), evaluate=AsyncMock())
     with pytest.raises(BrowserError, match="Use the browser UI"):
-        asyncio.run(make_actions(tmp_path, sensitive=True).execute(operation, {}, None))
+        asyncio.run(make_actions(tmp_path, sensitive=True).execute(operation, {}, page))
+    page.title.assert_not_called()
+    page.evaluate.assert_not_called()
     assert not (tmp_path / "agent-data" / "artifacts").exists()
+
+
+@pytest.mark.parametrize(("title", "expected"), [
+    ("Public document title", "Public document title"),
+    ("عنوان الصفحة — 日本語 🦊", "عنوان الصفحة — 日本語 🦊"),
+    ("", ""),
+    ("x" * 512, "x" * 512),
+    ("x" * 600, "x" * 512),
+    ("x" * 511 + "🦊尾", "x" * 511 + "🦊"),
+    ("Private SYNTHETIC_TITLE_SECRET", "Private [REDACTED]"),
+    ("Contact person@example.invalid", "Contact [REDACTED]"),
+    ("x" * 505 + "SYNTHETIC_TITLE_SECRET", ("x" * 505 + "[REDACTED]")[:512]),
+])
+def test_snapshot_returns_bounded_redacted_document_title(tmp_path, title, expected):
+    redactor = Redactor()
+    redactor.add("SYNTHETIC_TITLE_SECRET")
+    actions = BrowserActions(
+        BrowserPaths(tmp_path / "agent-data", "brave"), None,
+        redact=redactor.redact, sensitive=lambda: False,
+    )
+    page = Mock(title=AsyncMock(return_value=title), evaluate=AsyncMock(return_value={"elements": []}))
+    result = asyncio.run(actions.execute("snapshot", {}, page))
+    assert result == {"elements": [], "title": expected}
+    page.title.assert_awaited_once_with()
+
+
+def test_snapshot_title_failure_uses_safe_action_error(tmp_path):
+    page = Mock(
+        title=AsyncMock(side_effect=RuntimeError("SYNTHETIC_PRIVATE_TITLE_DETAILS")),
+        evaluate=AsyncMock(return_value={"elements": []}),
+    )
+    with pytest.raises(BrowserError, match="Browser action failed") as caught:
+        asyncio.run(make_actions(tmp_path).execute("snapshot", {}, page))
+    assert "SYNTHETIC_PRIVATE_TITLE_DETAILS" not in str(caught.value)
 
 
 @pytest.mark.parametrize("operation", ["snapshot", "screenshot"])
@@ -299,6 +338,16 @@ def test_real_snapshot_omits_values_hidden_content_and_applies_redactor(tmp_path
             await page.locator("#ordinary").fill("ORDINARY_INPUT_MARKER")
             actions = BrowserActions(paths, context, redact=redact, sensitive=lambda: False)
             snapshot = await actions.execute("snapshot", {}, page)
+            assert snapshot["title"] == "Local action test"
+            for title, expected in (
+                ("عنوان الصفحة — 日本語 🦊", "عنوان الصفحة — 日本語 🦊"),
+                ("", ""),
+                ("x" * 600, "x" * 512),
+                ("x" * 511 + "🦊尾", "x" * 511 + "🦊"),
+                ("Title SYNTHETIC_OUTPUT_SECRET", "Title [redacted]"),
+            ):
+                await page.evaluate("title => { document.title = title; }", title)
+                assert (await actions.execute("snapshot", {}, page))["title"] == expected
             serialized = json.dumps(snapshot)
             for forbidden in (
                 "INPUT_PASSWORD_MARKER", "INPUT_EMAIL_MARKER", "TEXTAREA_MARKER", "EDITABLE_MARKER",
